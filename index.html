@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Digital Diary 2027</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <meta name="theme-color" content="#1c4b3c" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Malayalam:wght@400;500;600;700&family=Playfair+Display:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --desk: #e9e4d9; --paper: #fffdf8; --ink: #1e1c19; --muted: #6f685d;
+      --rule: #e2dacb; --margin-line: rgba(186, 86, 76, 0.25); --accent: #1c4b3c;
+      --accent-soft: #e6f0ec; --gold: #a57f3d; --gold-soft: rgba(165, 127, 61, 0.14);
+      --shadow: 0 12px 32px rgba(28, 23, 15, 0.14); --panel-bg: #f6f3ec;
+      --danger: #b83227; --danger-soft: #fbeae8; --line-h: 34px;
+    }
+    body.dark {
+      --desk: #0f1110; --paper: #191c1b; --ink: #eeebe4; --muted: #9a9488;
+      --rule: #2a2e2c; --margin-line: rgba(214, 122, 112, 0.22); --accent: #4da386;
+      --accent-soft: #1d3029; --gold: #d4ab63; --gold-soft: rgba(212, 171, 99, 0.16);
+      --shadow: 0 14px 36px rgba(0, 0, 0, 0.6); --panel-bg: #202422;
+      --danger: #ef6f64; --danger-soft: #3a201e;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { width: 100%; max-width: 100vw; min-height: 100%; overflow-x: hidden; background: var(--desk); color: var(--ink); font-family: "Inter", "Noto Sans Malayalam", -apple-system, BlinkMacSystemFont, sans-serif; -webkit-font-smoothing: antialiased; }
+    body { padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px); display: flex; justify-content: center; align-items: flex-start; }
+    @media (min-width: 640px) { body { padding: 18px 14px 32px; } }
+    .diary-sheet { width: 100%; max-width: 680px; min-height: 100vh; background: var(--paper); border-left: 4px solid var(--accent); box-shadow: var(--shadow); display: flex; flex-direction: column; position: relative; overflow-x: hidden; }
+    @media (min-width: 640px) { .diary-sheet { min-height: calc(100vh - 50px); border-radius: 6px 18px 18px 6px; border: 1px solid var(--rule); border-left: 5px solid var(--accent); } }
+    body.exporting .tools-drawer, body.exporting .year-stamp .caret, body.exporting .sticker-controls, body.exporting .sheet-footer { display: none !important; }
+    body.theme-rose { --desk: #f6e7ec; --paper: #fff8fa; --ink: #2c1e24; --muted: #7e5f6a; --rule: #edd5de; --margin-line: rgba(196, 86, 122, 0.28); --accent: #9e3b5b; --accent-soft: #fae6ed; --gold: #b86b84; --gold-soft: rgba(184, 107, 132, 0.16); --panel-bg: #fdf0f4; }
+    body.theme-sky { --desk: #e5eff7; --paper: #f8fbff; --ink: #1b2836; --muted: #5a728a; --rule: #cfe0ef; --margin-line: rgba(59, 130, 246, 0.26); --accent: #2563eb; --accent-soft: #e4effe; --gold: #3b82f6; --gold-soft: rgba(59, 130, 246, 0.14); --panel-bg: #eff6fc; }
+    body.theme-mint { --desk: #e5f3ec; --paper: #f8fdfb; --ink: #192d25; --muted: #58786b; --rule: #cde6da; --margin-line: rgba(16, 185, 129, 0.26); --accent: #0f766e; --accent-soft: #e2f5f2; --gold: #14b8a6; --gold-soft: rgba(20, 184, 166, 0.15); --panel-bg: #edf8f3; }
+    body.theme-lavender { --desk: #ede8f7; --paper: #fbf9ff; --ink: #241f33; --muted: #6c6287; --rule: #dcd3ef; --margin-line: rgba(139, 92, 246, 0.26); --accent: #6d4aff; --accent-soft: #eee9ff; --gold: #8b5cf6; --gold-soft: rgba(139, 92, 246, 0.15); --panel-bg: #f4f0fc; }
+    body.theme-peach { --desk: #f9ebe1; --paper: #fffaf6; --ink: #2e2017; --muted: #846552; --rule: #f0d8c7; --margin-line: rgba(234, 88, 12, 0.25); --accent: #c2592b; --accent-soft: #fdece3; --gold: #d97745; --gold-soft: rgba(217, 119, 69, 0.15); --panel-bg: #fcf2ea; }
+    body.theme-sand { --desk: #efebe1; --paper: #fffdf7; --ink: #25221c; --muted: #756e60; --rule: #e4decb; --margin-line: rgba(161, 136, 92, 0.26); --accent: #7a6237; --accent-soft: #f4efe3; --gold: #a57f3d; --gold-soft: rgba(165, 127, 61, 0.15); --panel-bg: #f7f4eb; }
+    .theme-swatches { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 6px; align-items: center; scrollbar-width: none; }
+    .theme-swatches::-webkit-scrollbar { display: none; }
+    .swatch-btn { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; border: 1.5px solid var(--rule); background: var(--paper); color: var(--ink); font: inherit; font-size: 0.74rem; font-weight: 700; cursor: pointer; box-shadow: 0 3px 8px rgba(0,0,0,0.06); }
+    .swatch-btn.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+    .swatch-dot { width: 15px; height: 15px; border-radius: 50%; border: 1px solid rgba(0,0,0,0.16); flex-shrink: 0; }
+    .custom-color-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.78rem; font-weight: 600; color: var(--muted); padding: 6px 10px; border-radius: 10px; background: var(--paper); border: 1px solid var(--rule); }
+    .custom-color-row input[type="color"] { width: 36px; height: 28px; border: none; background: transparent; cursor: pointer; }
+    .diary-sheet { backdrop-filter: blur(20px) saturate(140%); -webkit-backdrop-filter: blur(20px) saturate(140%); background: rgba(255, 253, 248, 0.82); border: 1px solid rgba(255, 255, 255, 0.65); box-shadow: 0 20px 50px rgba(18, 22, 20, 0.16), inset 0 1px 1px rgba(255, 255, 255, 0.8); }
+    body.theme-glass { --desk: #e3ecf5; --paper: rgba(255, 255, 255, 0.58); --ink: #16202a; --muted: #526477; --rule: rgba(71, 95, 118, 0.30); --margin-line: rgba(214, 79, 98, 0.36); --accent: #2563eb; --accent-soft: rgba(37, 99, 235, 0.14); --gold: #3b82f6; --gold-soft: rgba(59, 130, 246, 0.15); --panel-bg: rgba(255, 255, 255, 0.52); background: radial-gradient(circle at 12% 18%, rgba(255, 196, 219, 0.72), transparent 45%), radial-gradient(circle at 88% 15%, rgba(168, 216, 255, 0.78), transparent 42%), radial-gradient(circle at 50% 85%, rgba(188, 240, 222, 0.72), transparent 48%), linear-gradient(135deg, #f0f4f8 0%, #e4eaf3 100%) !important; background-attachment: fixed !important; }
+    .tools-drawer { background: rgba(255, 255, 255, 0.48) !important; backdrop-filter: blur(22px) saturate(160%); -webkit-backdrop-filter: blur(22px) saturate(160%); border-bottom: 1px solid rgba(255, 255, 255, 0.65) !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75); }
+    .tool-btn { background: linear-gradient(160deg, rgba(255, 255, 255, 0.88), rgba(240, 244, 248, 0.58)) !important; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.85) !important; box-shadow: 0 8px 16px rgba(20, 28, 38, 0.10), 0 2px 4px rgba(20, 28, 38, 0.05), inset 0 2px 2px rgba(255, 255, 255, 0.92), inset 0 -2px 5px rgba(0, 0, 0, 0.05) !important; }
+    .tool-btn:hover { transform: translateY(-2px); }
+    .icon-3d { width: 38px; height: 38px; border-radius: 12px; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 12px rgba(0, 0, 0, 0.22), inset 0 2px 3px rgba(255, 255, 255, 0.5), inset 0 -3px 5px rgba(0, 0, 0, 0.22); }
+    .icon-3d::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 46%; background: linear-gradient(180deg, rgba(255, 255, 255, 0.52) 0%, rgba(255, 255, 255, 0.06) 100%); border-radius: 12px 12px 40% 40%; pointer-events: none; }
+    .icon-3d svg { width: 20px; height: 20px; fill: #ffffff; position: relative; z-index: 1; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.32)); }
+    .sub-panel, .entry-list-card, .cal-photo-card, .auto-backup-toggle { backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); background: rgba(255, 255, 255, 0.62) !important; border: 1px solid rgba(255, 255, 255, 0.72) !important; }
+    .flip-zone { position: fixed; top: 76px; bottom: 44px; width: 24px; z-index: 12; background: transparent; border: none; cursor: pointer; }
+    .flip-zone.left { left: 0; } .flip-zone.right { right: 0; }
+    #pngPreviewImg { width: 100%; max-height: 55vh; object-fit: contain; border-radius: 10px; border: 1px solid var(--rule); background: #fff; }
+    .tags-bar { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 0; }
+    .tag-pill { padding: 6px 13px; border-radius: 13px; border: 1px solid rgba(255, 255, 255, 0.78); background: linear-gradient(155deg, rgba(255, 255, 255, 0.84), rgba(235, 242, 248, 0.45)); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); color: var(--ink); font-size: 0.78rem; font-weight: 700; cursor: pointer; box-shadow: 0 6px 12px rgba(18, 28, 40, 0.10), inset 0 2px 2px rgba(255, 255, 255, 0.92), inset 0 -2px 4px rgba(0, 0, 0, 0.06); transition: transform 0.16s ease; }
+    .tag-pill:active { transform: translateY(2px) scale(0.97); }
+    .tag-pill.active { background: linear-gradient(145deg, rgba(44, 130, 102, 0.92), rgba(24, 79, 61, 0.94)); color: #ffffff; border-color: rgba(255, 255, 255, 0.55); box-shadow: 0 8px 16px rgba(22, 61, 49, 0.28), inset 0 2px 3px rgba(255, 255, 255, 0.42); }
+    .panel-input, .panel-select { width: 100%; font: inherit; font-size: 0.85rem; padding: 8px 12px; border: 1px solid rgba(255, 255, 255, 0.78); border-radius: 11px; background: linear-gradient(155deg, rgba(255, 255, 255, 0.82), rgba(242, 246, 250, 0.52)); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); color: var(--ink); min-height: 38px; box-shadow: inset 0 2px 5px rgba(15, 23, 42, 0.08), 0 4px 10px rgba(15, 23, 42, 0.05); }
+    .btn-action { min-height: 38px; padding: 6px 13px; border-radius: 11px; border: 1px solid rgba(255, 255, 255, 0.78); background: linear-gradient(155deg, rgba(255, 255, 255, 0.88), rgba(235, 241, 247, 0.56)); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); color: var(--ink); font: inherit; font-size: 0.79rem; font-weight: 700; cursor: pointer; box-shadow: 0 6px 12px rgba(18, 28, 40, 0.10), inset 0 2px 2px rgba(255, 255, 255, 0.92); transition: transform 0.15s ease; }
+    .btn-action:active { transform: translateY(2px) scale(0.97); }
+    .btn-action.primary { background: linear-gradient(145deg, rgba(44, 130, 102, 0.94), rgba(21, 74, 57, 0.96)); color: #ffffff; border-color: rgba(255, 255, 255, 0.45); box-shadow: 0 7px 16px rgba(22, 61, 49, 0.28), inset 0 2px 3px rgba(255, 255, 255, 0.45); }
+    .checkbox-row { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; font-weight: 600; color: var(--ink); padding: 4px 2px; }
+    .header-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+    
+    .rem-wa-btn { display: none; background: linear-gradient(145deg, #25D366, #128C7E); border: 1px solid rgba(255,255,255,0.8); width: 32px; height: 32px; border-radius: 50%; padding: 0; cursor: pointer; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(37,211,102,0.42); transition: transform 0.15s ease; }
+    .rem-wa-btn.visible { display: inline-flex; animation: waPulse 2s ease-in-out infinite; }
+    .rem-wa-btn svg { width: 18px; height: 18px; fill: #ffffff; }
+    @keyframes waPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.09); } }
+    #wishPreviewImg { width: 100%; border-radius: 14px; border: 1px solid var(--rule); box-shadow: 0 10px 26px rgba(0,0,0,0.18); display: block; }
+    .icon-3d-mini.wa { background: linear-gradient(145deg, #25D366, #128C7E); }
+
+    .rem-bell-btn { display: none; background: transparent; border: none; padding: 2px; cursor: pointer; align-items: center; justify-content: center; transform-origin: top center; animation: bellSwing 1.8s ease-in-out infinite; }
+    .rem-bell-btn.visible { display: inline-flex; }
+    .rem-bell-btn svg { width: 28px; height: 28px; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.28)); }
+    @keyframes bellSwing { 0%, 100% { transform: rotate(0deg); } 15% { transform: rotate(18deg); } 30% { transform: rotate(-16deg); } 45% { transform: rotate(12deg); } 60% { transform: rotate(-8deg); } 75% { transform: rotate(4deg); } }
+    .rem-countdown-pill { display: none; align-items: center; gap: 5px; font-size: 0.72rem; font-weight: 700; color: #92400e; background: linear-gradient(145deg, rgba(254, 243, 199, 0.95), rgba(252, 211, 77, 0.75)); border: 1px solid rgba(255, 255, 255, 0.8); padding: 4px 10px; border-radius: 999px; box-shadow: 0 4px 10px rgba(146, 64, 14, 0.18); cursor: pointer; }
+    .rem-countdown-pill.visible { display: inline-flex; }
+    .date-badge-wrap { perspective: 900px; flex-shrink: 0; position: relative; }
+    .date-badge { width: 62px; height: 66px; border-radius: 14px; background: linear-gradient(160deg, #2d755d 0%, #1d5342 52%, #13382c 100%); color: #ffffff; display: flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0; border: 1px solid rgba(255, 255, 255, 0.35); box-shadow: 0 8px 16px rgba(17, 48, 38, 0.34), inset 0 2px 3px rgba(255, 255, 255, 0.32); transform-style: preserve-3d; will-change: transform; position: relative; overflow: hidden; }
+    .date-badge::before { content: ""; position: absolute; top: 3px; left: 8px; right: 8px; height: 6px; background: radial-gradient(circle at 12% 50%, #0b1f18 2.4px, transparent 2.8px), radial-gradient(circle at 50% 50%, #0b1f18 2.4px, transparent 2.8px), radial-gradient(circle at 88% 50%, #0b1f18 2.4px, transparent 2.8px); pointer-events: none; opacity: 0.85; }
+    .date-badge .day-num { font-family: "Playfair Display", Georgia, serif; font-size: 1.82rem; font-weight: 700; line-height: 1; margin-top: 5px; text-shadow: 0 2px 4px rgba(0,0,0,0.35); }
+    .date-badge .month-short { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; margin-top: 2px; opacity: 0.94; }
+    .badge-flip-leaf { position: absolute; inset: 0; border-radius: 14px; background: linear-gradient(160deg, #328268 0%, #1d5342 60%, #12362a 100%); border: 1px solid rgba(255, 255, 255, 0.42); box-shadow: 0 10px 20px rgba(0, 0, 0, 0.32); display: none; flex-direction: column; align-items: center; justify-content: center; color: #fff; pointer-events: none; z-index: 5; backface-visibility: hidden; -webkit-backface-visibility: hidden; will-change: transform, opacity; }
+    .badge-flip-leaf.active { display: flex; }
+    .badge-flip-leaf .day-num { font-family: "Playfair Display", Georgia, serif; font-size: 1.82rem; font-weight: 700; line-height: 1; margin-top: 5px; }
+    .badge-flip-leaf .month-short { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; margin-top: 2px; }
+    @keyframes leafPeelUp { 0% { transform: rotateX(0deg); opacity: 1; } 100% { transform: rotateX(155deg); opacity: 0; } }
+    @keyframes leafDropDown { 0% { transform: rotateX(155deg); opacity: 0; } 100% { transform: rotateX(0deg); opacity: 1; } }
+    .badge-flip-leaf.peel-up { transform-origin: center top; animation: leafPeelUp 0.42s cubic-bezier(0.22, 0.75, 0.25, 1) forwards; }
+    .badge-flip-leaf.drop-down { transform-origin: center top; animation: leafDropDown 0.42s cubic-bezier(0.22, 0.75, 0.25, 1) forwards; }
+    .year-stamp { font-family: "Playfair Display", Georgia, serif; font-size: 1.12rem; font-weight: 700; color: #123c2f; background: linear-gradient(150deg, rgba(214, 244, 233, 0.9), rgba(143, 206, 184, 0.55)); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.85); border-radius: 14px; padding: 7px 14px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; min-height: 40px; box-shadow: 0 7px 16px rgba(19, 64, 49, 0.16), inset 0 2px 2px rgba(255, 255, 255, 0.9); transition: transform 0.15s ease; }
+    body.dark .year-stamp { color: #d9f5eb; background: linear-gradient(150deg, rgba(45, 117, 93, 0.65), rgba(21, 58, 46, 0.72)); border-color: rgba(143, 206, 184, 0.35); }
+    .year-stamp:active { transform: translateY(2px); }
+    .year-stamp .caret { font-family: "Inter", sans-serif; font-size: 0.65rem; transition: transform 0.2s ease; }
+    .year-stamp.active .caret { transform: rotate(180deg); }
+    .sheet-header { padding: 12px 14px 12px 18px; border-bottom: 1.5px solid var(--rule); background: var(--paper); display: flex; justify-content: space-between; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 20; }
+    .date-block { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .date-meta { display: flex; flex-direction: column; min-width: 0; }
+    .date-weekday { font-family: "Playfair Display", Georgia, serif; font-size: 1.16rem; font-weight: 700; color: var(--ink); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .date-full { font-size: 0.8rem; color: var(--muted); font-weight: 500; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tools-drawer { display: none; background: var(--panel-bg); border-bottom: 1.5px solid var(--rule); padding: 16px 14px; flex-direction: column; gap: 14px; z-index: 15; }
+    .tools-drawer.open { display: flex; animation: slideDown 0.18s ease-out; }
+    .tools-drawer.reminders-focus > :not(#panelReminders) { display: none !important; }
+    .tools-drawer.reminders-focus #panelReminders { border-top: none; padding-top: 0; }
+    @keyframes slideDown { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+    .tools-date-row { display: flex; align-items: center; gap: 8px; font-size: 0.82rem; font-weight: 600; color: var(--muted); }
+    .tools-date-row input[type="date"] { flex: 1; font: inherit; font-size: 0.88rem; padding: 8px 10px; border: 1px solid var(--rule); border-radius: 10px; background: var(--paper); color: var(--ink); min-height: 40px; }
+    .tools-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .tool-btn { padding: 10px 4px 9px; border-radius: 15px; border: 1px solid rgba(255,255,255,0.45); background: linear-gradient(145deg, #ffffff, #ece7dc); color: var(--ink); font: inherit; font-size: 0.68rem; font-weight: 700; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; transition: transform 0.14s ease; touch-action: manipulation; }
+    .tool-btn:active { transform: translateY(2px) scale(0.97); }
+    .i-diary { background: linear-gradient(145deg, #34a87e, #1a664b); }
+    .i-rem { background: linear-gradient(145deg, #f59e0b, #c26503); }
+    .i-cal { background: linear-gradient(145deg, #4f86f7, #2451b8); }
+    .i-photo { background: linear-gradient(145deg, #ec4899, #9d174d); }
+    .i-voice { background: linear-gradient(145deg, #9b6dff, #5c32c7); }
+    .i-audio { background: linear-gradient(145deg, #f05a5a, #b82222); }
+    .i-png { background: linear-gradient(145deg, #06b6d4, #0e7490); }
+    .i-pdf { background: linear-gradient(145deg, #ef4444, #991b1b); }
+    .i-theme { background: linear-gradient(145deg, #52606d, #242b33); }
+    .i-backup { background: linear-gradient(145deg, #14b8a6, #0b7368); }
+    .i-restore { background: linear-gradient(145deg, #64748b, #334155); }
+    .i-drive { background: linear-gradient(145deg, #3b82f6, #1d4ed8); }
+    .tool-btn.active-state { outline: 2px solid var(--accent); }
+    .tool-btn.recording .icon-3d { animation: pulse 1.1s infinite; }
+    @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+    .auto-backup-toggle { display: flex; justify-content: space-between; align-items: center; font-size: 0.78rem; font-weight: 600; color: var(--muted); padding: 8px 12px; border-radius: 10px; background: var(--paper); border: 1px solid var(--rule); }
+    .status-bar { font-size: 0.76rem; color: var(--muted); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .sub-panel { display: none; flex-direction: column; gap: 10px; border-top: 1px dashed var(--rule); padding-top: 12px; }
+    .sub-panel.open { display: flex; }
+    .panel-title { font-size: 0.85rem; font-weight: 700; color: var(--accent); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .panel-title-actions { display: flex; align-items: center; gap: 6px; }
+    .plus-3d-btn { width: 32px; height: 32px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.75); background: linear-gradient(145deg, #34a87e, #1a664b); color: #fff; font-size: 1.15rem; font-weight: 700; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 5px 12px rgba(20, 82, 61, 0.28), inset 0 2px 2px rgba(255,255,255,0.45); }
+    .rem-add-box { display: none; flex-direction: column; gap: 8px; padding: 10px; border-radius: 12px; background: rgba(255,255,255,0.72); border: 1px solid var(--rule); }
+    .rem-add-box.open { display: flex; }
+    .entry-list-card { background: var(--paper); border: 1px solid var(--rule); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+    .entry-list-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .entry-date-tag { font-size: 0.76rem; font-weight: 700; color: var(--gold); background: var(--gold-soft); padding: 3px 9px; border-radius: 999px; border: none; cursor: pointer; }
+    .rem-card-actions { display: inline-flex; align-items: center; gap: 6px; }
+    .icon-3d-mini { width: 28px; height: 28px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.72); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.16), inset 0 1.5px 2px rgba(255,255,255,0.55); }
+    .icon-3d-mini.edit { background: linear-gradient(145deg, #3b82f6, #1d4ed8); }
+    .icon-3d-mini.del { background: linear-gradient(145deg, #ef4444, #b91c1c); }
+    .icon-3d-mini svg { width: 14px; height: 14px; fill: #fff; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.3)); }
+    .del-btn { background: var(--danger-soft); color: var(--danger); border: none; border-radius: 6px; padding: 4px 10px; font-size: 0.74rem; font-weight: 700; cursor: pointer; }
+    .entry-text-preview { font-size: 0.88rem; line-height: 1.5; white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; }
+    .form-grid { display: flex; flex-direction: column; gap: 8px; }
+    .form-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .form-row > * { flex: 1 1 120px; }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; font-size: 0.78rem; }
+    .cal-head { font-weight: 700; color: var(--muted); padding: 4px 0; }
+    .cal-day { padding: 7px 2px; border-radius: 8px; border: 1px solid transparent; background: var(--paper); color: var(--ink); cursor: pointer; position: relative; font-weight: 600; }
+    .cal-day.has-dot::after { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%); }
+    .cal-day.selected { background: var(--accent); color: #ffffff; }
+    .cal-photo-card { background: var(--paper); border: 1.5px solid var(--rule); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 6px 18px rgba(0,0,0,0.06); }
+    .cal-photo-card img { width: 100%; max-height: 260px; object-fit: cover; border-radius: 10px; border: 1px solid var(--rule); }
+    .cal-export-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(10, 16, 24, 0.56); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); z-index: 100; align-items: center; justify-content: center; padding: 18px; }
+    .modal-backdrop.open { display: flex; }
+    .modal-card { width: 100%; max-width: 360px; background: linear-gradient(160deg, rgba(255,255,255,0.92), rgba(242,247,252,0.78)); backdrop-filter: blur(22px) saturate(160%); -webkit-backdrop-filter: blur(22px) saturate(160%); border: 1px solid rgba(255,255,255,0.88); border-radius: 20px; padding: 20px; box-shadow: 0 24px 54px rgba(15, 23, 42, 0.28), inset 0 2px 3px rgba(255,255,255,0.95); display: flex; flex-direction: column; gap: 14px; }
+    body.dark .modal-card { background: linear-gradient(160deg, rgba(33,39,37,0.92), rgba(20,24,23,0.86)); border-color: rgba(255,255,255,0.16); color: var(--ink); }
+    .modal-title { font-size: 1.04rem; font-weight: 700; }
+    .modal-msg { font-size: 0.88rem; color: var(--muted); line-height: 1.55; }
+    .detail-meta-box { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 14px; background: rgba(255,255,255,0.65); border: 1px solid rgba(255,255,255,0.8); font-size: 0.84rem; }
+    body.dark .detail-meta-box { background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.12); }
+    .modal-actions { display: flex; gap: 10px; }
+    .modal-actions button { flex: 1; min-height: 40px; border-radius: 10px; border: none; font: inherit; font-weight: 700; cursor: pointer; }
+    .btn-yes { background: linear-gradient(145deg, #ef4444, #b91c1c); color: #ffffff; }
+    .btn-no { background: var(--rule); color: var(--ink); }
+    .page-body { flex: 1; width: 100%; padding: 8px 14px 24px 22px; display: flex; flex-direction: column; position: relative; background-image: linear-gradient(to right, transparent 14px, var(--margin-line) 14px, var(--margin-line) 15px, transparent 15px), repeating-linear-gradient(to bottom, transparent, transparent calc(var(--line-h) - 1px), var(--rule) calc(var(--line-h) - 1px), var(--rule) var(--line-h)); background-attachment: local; background-position: 0 8px; overflow-x: hidden; }
+    #diaryEditor { width: 100%; max-width: 100%; min-width: 0; min-height: 65vh; border: none; outline: none; resize: none; background: transparent; color: var(--ink); font-family: "Inter", "Noto Sans Malayalam", -apple-system, BlinkMacSystemFont, sans-serif; font-size: 16px; line-height: var(--line-h); letter-spacing: 0.01em; white-space: pre-wrap; word-wrap: break-word; overflow-wrap: anywhere; word-break: break-word; overflow-x: hidden; overflow-y: hidden; padding: 0; margin: 0; display: block; position: relative; z-index: 2; }
+    #diaryEditor::placeholder { color: var(--muted); opacity: 0.55; }
+    .image-layer { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
+    .photo-sticker { position: absolute; width: 160px; border-radius: 10px; border: 2px solid var(--gold); background: var(--panel-bg); box-shadow: 0 8px 20px rgba(0,0,0,0.22); overflow: hidden; pointer-events: auto; touch-action: none; cursor: grab; }
+    .photo-sticker.locked { border-color: var(--accent); cursor: default; box-shadow: 0 4px 10px rgba(0,0,0,0.14); }
+    .photo-sticker img { width: 100%; height: auto; display: block; pointer-events: none; user-select: none; }
+    .sticker-controls { display: flex; justify-content: space-between; align-items: center; padding: 4px 6px; background: rgba(0,0,0,0.68); gap: 4px; }
+    .sticker-btn { border: none; border-radius: 5px; padding: 3px 6px; font-size: 0.68rem; font-weight: 700; cursor: pointer; color: #ffffff; background: rgba(255,255,255,0.2); }
+    .sticker-btn.lock-on { background: #16a34a; }
+    .sticker-btn.del { background: #dc2626; }
+    .page-voices { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; width: 100%; position: relative; z-index: 6; }
+    .voice-chip { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border: 1px solid var(--rule); border-radius: 10px; background: var(--panel-bg); width: 100%; }
+    .voice-chip-head { display: flex; justify-content: space-between; align-items: center; font-size: 0.78rem; color: var(--muted); }
+    .voice-chip audio { width: 100%; height: 36px; }
+    .sheet-footer { padding: 10px 14px 12px 22px; border-top: 1px solid var(--rule); display: flex; justify-content: space-between; align-items: center; font-size: 0.74rem; color: var(--muted); background: var(--paper); }
+    @media print { body { background: #ffffff !important; padding: 0 !important; } .tools-drawer, .year-stamp .caret, .sticker-controls, .sheet-footer { display: none !important; } .diary-sheet { box-shadow: none !important; border: none !important; max-width: 100% !important; } }
+  </style>
+</head>
+<body>
+  <button type="button" id="flipLeftZone" class="flip-zone left" aria-label="Previous day"></button>
+  <button type="button" id="flipRightZone" class="flip-zone right" aria-label="Next day"></button>
+  <article id="diarySheet" class="diary-sheet">
+    <header class="sheet-header">
+      <div class="date-block">
+        <div class="date-badge-wrap">
+          <div class="date-badge">
+            <span class="day-num" id="displayDay">20</span>
+            <span class="month-short" id="displayMonthShort">DEC</span>
+          </div>
+          <div id="badgeFlipLeaf" class="badge-flip-leaf" aria-hidden="true">
+            <span class="day-num" id="leafDay">20</span>
+            <span class="month-short" id="leafMonthShort">DEC</span>
+          </div>
+        </div>
+        <div class="date-meta">
+          <span class="date-weekday" id="displayWeekday">Sunday</span>
+          <span class="date-full" id="displayFullDate">December 20, 2026</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button type="button" id="remCountdownPill" class="rem-countdown-pill" title="Click for full reminder popup"></button>
+                <button type="button" id="remWaBtn" class="rem-wa-btn" title="Send Birthday/Event Wish on WhatsApp">
+          <svg viewBox="0 0 24 24"><path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.816 9.816 0 0 0 12.04 2zm5.79 14.07c-.24.68-1.42 1.3-1.95 1.38-.5.08-1.13.11-1.82-.11-.42-.14-.97-.32-1.67-.62-2.94-1.27-4.86-4.24-5.01-4.44-.15-.2-1.2-1.59-1.2-3.04 0-1.44.76-2.15 1.03-2.45.27-.29.59-.37.78-.37.2 0 .39.01.56.02.18.01.42-.07.66.5.24.58.83 2.02.9 2.17.07.15.12.32.02.52-.1.2-.15.32-.29.49-.15.17-.31.38-.44.51-.15.15-.3.31-.13.6.17.29.76 1.26 1.64 2.04 1.12 1 2.07 1.31 2.36 1.46.29.15.47.12.64-.07.17-.2.73-.85.93-1.14.2-.29.39-.24.66-.15.27.1 1.71.81 2 .95.29.15.49.22.56.34.07.12.07.7-.17 1.38z"/></svg>
+        </button>
+        <button type="button" id="remBellBtn" class="rem-bell-btn" title="Reminder! Click for details">
+          <svg viewBox="0 0 24 24">
+            <defs>
+              <linearGradient id="bellGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" style="stop-color:#fde047;stop-opacity:1" />
+                <stop offset="50%" style="stop-color:#f59e0b;stop-opacity:1" />
+                <stop offset="100%" style="stop-color:#b45309;stop-opacity:1" />
+              </linearGradient>
+            </defs>
+            <path fill="url(#bellGrad)" d="M12 22a2.2 2.2 0 0 0 2.2-2h-4.4a2.2 2.2 0 0 0 2.2 2zm6.5-6v-5c0-3.1-1.6-5.7-4.5-6.3V4a2 2 0 1 0-4 0v.7C7.1 5.3 5.5 7.9 5.5 11v5L3.5 18v1h17v-1l-2-2z"/>
+          </svg>
+        </button>
+        <button type="button" id="yearBtn" class="year-stamp" aria-expanded="false" aria-controls="toolsDrawer">
+          <span id="yearText">2027</span>
+          <span class="caret">▼</span>
+        </button>
+      </div>
+    </header>
+    <section id="toolsDrawer" class="tools-drawer" aria-label="Diary Tools">
+      <div class="tools-date-row"><label for="pageDate">Date</label><input type="date" id="pageDate" /></div>
+      <div class="tools-grid">
+        <button type="button" id="btnAllEntries" class="tool-btn"><span class="icon-3d i-diary"><svg viewBox="0 0 24 24"><path d="M6 2h12a2 2 0 0 1 2 2v17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm2 4v2h8V6H8zm0 4v2h8v-2H8zm0 4v2h5v-2H8z"/></svg></span><span>Entries</span></button>
+        <button type="button" id="btnReminders" class="tool-btn"><span class="icon-3d i-rem"><svg viewBox="0 0 24 24"><path d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4a1.5 1.5 0 0 0-3 0v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg></span><span>Reminders</span></button>
+        <button type="button" id="btnCalendar" class="tool-btn"><span class="icon-3d i-cal"><svg viewBox="0 0 24 24"><path d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v17a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V9h14v17zM7 11h4v4H7v-4z"/></svg></span><span>Calendar</span></button>
+        <button type="button" id="addImageBtn" class="tool-btn"><span class="icon-3d i-photo"><svg viewBox="0 0 24 24"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v17a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg></span><span>Photo</span></button>
+        <button type="button" id="voiceTypeBtn" class="tool-btn"><span class="icon-3d i-voice"><svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg></span><span>Voice</span></button>
+        <button type="button" id="recordAudioBtn" class="tool-btn"><span class="icon-3d i-audio"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8 8 8 0 0 1-8 8z"/></svg></span><span>Record</span></button>
+        <button type="button" id="exportPngBtn" class="tool-btn"><span class="icon-3d i-png"><svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg></span><span>PNG</span></button>
+        <button type="button" id="exportPdfBtn" class="tool-btn"><span class="icon-3d i-pdf"><svg viewBox="0 0 24 24"><path d="M6 2h9l5 5v17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm8 1.5V8h4.5L14 3.5zM8 13h8v2H8v-2zm0 4h6v2H8v-2z"/></svg></span><span>PDF</span></button>
+        <button type="button" id="themeBtn" class="tool-btn"><span class="icon-3d i-theme"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/></svg></span><span>Theme</span></button>
+        <button type="button" id="manualBackupBtn" class="tool-btn"><span class="icon-3d i-backup"><svg viewBox="0 0 24 24"><path d="M17 3H5a2 2 0 0 0-2 2v17a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7l-4-4zm-5 16a3 3 0 1 1 0-6 3 3 0 0 1 0 6z"/></svg></span><span>Backup</span></button>
+        <button type="button" id="restoreBtn" class="tool-btn"><span class="icon-3d i-restore"><svg viewBox="0 0 24 24"><path d="M9 16h6v-6h4l-7-7-7 7h4v6zm-4 2h14v2H5v-2z"/></svg></span><span>Restore</span></button>
+        <button type="button" id="driveSyncBtn" class="tool-btn"><span class="icon-3d i-drive"><svg viewBox="0 0 24 24"><path d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z"/></svg></span><span>Drive</span></button>
+        <button type="button" id="driveConfigBtn" class="tool-btn"><span class="icon-3d i-theme"><svg viewBox="0 0 24 24"><path d="M19.14 12.94a7.43 7.43 0 0 0 .05-.94 7.43 7.43 0 0 0-.05-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.02 7.02 0 0 0-1.62-.94l-.36-2.54a.49.49 0 0 0-.49-.41h-3.84a.49.49 0 0 0-.49.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.5.5 0 0 0-.6.22L2.74 8.84a.5.5 0 0 0 .12.64l2.03 1.58a7.43 7.43 0 0 0-.05.94 7.43 7.43 0 0 0 .05.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32a.5.5 0 0 0 .6.22l2.39-.96c.49.38 1.03.7 1.62.94l.36 2.54a.49.49 0 0 0 .49.41h3.84a.49.49 0 0 0 .49-.41l.36-2.54c.59-.24 1.13-.57 1.62-.94l2.39.96a.5.5 0 0 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg></span><span>Setup</span></button>
+      </div>
+      <input type="file" id="imageFileInput" accept="image/*" style="display:none" />
+      <input type="file" id="restoreFileInput" accept=".json,application/json" style="display:none" />
+      <div class="auto-backup-toggle"><label for="autoBackupCheck">Daily Auto-Backup</label><input type="checkbox" id="autoBackupCheck" checked /></div>
+      <div class="status-bar"><span id="statusText">Ready</span><span id="wordCount">0 words</span></div>
+      <div id="panelEntries" class="sub-panel"><div class="panel-title"><span>All Diary Entries</span><button type="button" class="del-btn" data-close-panel="panelEntries">Close</button></div><div id="entriesContainer"></div></div>
+      <div id="panelReminders" class="sub-panel">
+        <div class="panel-title">
+          <span>Reminders</span>
+          <div class="panel-title-actions">
+            <button type="button" id="toggleRemAddBtn" class="plus-3d-btn" title="Add Reminder">+</button>
+            <button type="button" class="del-btn" data-close-panel="panelReminders">Close</button>
+          </div>
+        </div>
+        <div id="remAddBox" class="rem-add-box">
+          <div id="tagPills" class="tags-bar"></div>
+          <div class="form-row"><input type="text" id="newTagInput" class="panel-input" placeholder="New tag (e.g. Wedding)..." /><button type="button" id="addTagBtn" class="btn-action primary">+ Tag</button></div>
+          <div class="form-grid">
+            <div class="form-row">
+              <select id="remTagSelect" class="panel-select"></select>
+              <input type="date" id="remDateInput" class="panel-input" />
+            </div>
+            <div class="form-row">
+              <input type="number" id="remDaysBefore" class="panel-input" min="0" max="365" value="2" placeholder="Countdown days before" />
+              <select id="remDisplayMode" class="panel-select">
+                <option value="bell">Date / Bell Only</option>
+                <option value="countdown">Countdown + Bell</option>
+              </select>
+            </div>
+            <label class="checkbox-row"><input type="checkbox" id="remRepeatYearly" checked /> Repeat every year (Birthday / Anniversary)</label>
+            <div class="form-row">
+              <input type="text" id="remTitleInput" class="panel-input" placeholder="Event / Name..." />
+            </div>
+            <div class="form-row">
+              <input type="tel" id="remPhoneInput" class="panel-input" placeholder="Mobile No (e.g. 9876543210)" />
+              <button type="button" id="addRemBtn" class="btn-action primary">Add</button>
+            </div>
+          </div>
+        </div>
+        <div id="remindersContainer"></div>
+      </div>
+      <div id="panelCalendar" class="sub-panel"><div class="panel-title"><span id="calMonthTitle">Calendar</span><div style="display:flex;gap:6px;"><button type="button" id="calPrevBtn" class="btn-action" style="min-height:30px;padding:2px 8px;">◀</button><button type="button" id="calNextBtn" class="btn-action" style="min-height:30px;padding:2px 8px;">▶</button><button type="button" class="del-btn" data-close-panel="panelCalendar">Close</button></div></div><div id="calGrid" class="cal-grid"></div><div id="calPhotoCard" class="cal-photo-card"></div><div class="cal-export-actions"><button type="button" id="calExportPngBtn" class="btn-action primary">Export PNG</button><button type="button" id="calExportPdfBtn" class="btn-action">Export PDF</button></div></div>
+      <div id="panelTheme" class="sub-panel"><div class="panel-title"><span>Page Colors</span><button type="button" class="del-btn" data-close-panel="panelTheme">Close</button></div><div id="themeSwatches" class="theme-swatches"></div><div class="custom-color-row"><label for="pageColorPicker">Page Tint</label><input type="color" id="pageColorPicker" value="#fff8fa" /><label for="accentColorPicker">Accent</label><input type="color" id="accentColorPicker" value="#9e3b5b" /><button type="button" id="applyPageColorBtn" class="btn-action primary" style="min-height:30px;padding:2px 10px;">Apply</button></div></div>
+      <div id="panelDrive" class="sub-panel"><div class="panel-title"><span>Google Drive Backup Setup</span><button type="button" class="del-btn" data-close-panel="panelDrive">Close</button></div><input type="text" id="driveFolderIdInput" class="panel-input" placeholder="Drive Folder ID..." /><input type="text" id="driveWebhookInput" class="panel-input" placeholder="Apps Script Webhook URL..." /><button type="button" id="saveDriveConfigBtn" class="btn-action primary">Save Drive Settings</button></div>
+    </section>
+    <div id="pageBody" class="page-body">
+      <div id="imageLayer" class="image-layer"></div>
+      <textarea id="diaryEditor" placeholder="Tap here to start writing..." aria-label="Diary writing page"></textarea>
+      <div id="pageVoices" class="page-voices"></div>
+    </div>
+    <footer class="sheet-footer"><span id="saveState">Auto-saved</span><span id="backupInfo">Backup: —</span></footer>
+  </article>
+
+  <div id="confirmModal" class="modal-backdrop" role="dialog" aria-modal="true"><div class="modal-card"><div class="modal-title" id="confirmTitle">Confirm Delete</div><div class="modal-msg" id="confirmMsg">Are you sure?</div><div class="modal-actions"><button type="button" id="confirmYesBtn" class="btn-yes">Yes</button><button type="button" id="confirmNoBtn" class="btn-no">No</button></div></div></div>
+  <div id="pngPreviewModal" class="modal-backdrop" role="dialog" aria-modal="true"><div class="modal-card" style="max-width:420px;"><div class="modal-title">Exported PNG Preview</div><img id="pngPreviewImg" alt="Exported diary PNG" /><div class="modal-msg" style="font-size:0.78rem;">Long-press the image to save if download is blocked in QuickEdit, or open this file in Chrome.</div><div class="modal-actions"><button type="button" id="pngShareBtn" class="btn-action primary" style="flex:1;">Share / Save</button><button type="button" id="pngCloseBtn" class="btn-no" style="flex:1;">Close</button></div></div></div>
+
+  <!-- Glass Popup for Reminder Details from Header Bell/Countdown -->
+  <div id="remDetailPopup" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-title" id="remDetailTitle">Reminder Details</div>
+      <div class="detail-meta-box" id="remDetailBody"></div>
+      <div class="modal-actions">
+        <button type="button" id="remDetailEditBtn" class="btn-action primary">Edit</button>
+        <button type="button" id="remDetailCloseBtn" class="btn-no">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit / Delete Reminder Modal -->
+  <div id="remActionModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-title" id="remActionTitle">Reminder</div>
+      <div class="modal-msg" id="remActionMsg">What would you like to do?</div>
+      <div class="form-grid" id="remEditForm" style="display:none;">
+        <input type="text" id="remEditTitle" class="panel-input" placeholder="Event / Name..." />
+        <input type="tel" id="remEditPhone" class="panel-input" placeholder="Mobile No (e.g. 9876543210)" />
+        <div class="form-row">
+          <select id="remEditTag" class="panel-select"></select>
+          <input type="date" id="remEditDate" class="panel-input" />
+        </div>
+        <div class="form-row">
+          <input type="number" id="remEditDaysBefore" class="panel-input" min="0" max="365" placeholder="Days before" />
+          <select id="remEditMode" class="panel-select">
+            <option value="bell">Date / Bell Only</option>
+            <option value="countdown">Countdown + Bell</option>
+          </select>
+        </div>
+        <label class="checkbox-row"><input type="checkbox" id="remEditYearly" /> Repeat every year</label>
+      </div>
+      <div class="modal-actions" id="remActionButtons">
+        <button type="button" id="remEditOpenBtn" class="btn-action primary">Edit</button>
+        <button type="button" id="remDeleteConfirmBtn" class="btn-yes">Delete</button>
+        <button type="button" id="remActionCancelBtn" class="btn-no">Cancel</button>
+      </div>
+      <div class="modal-actions" id="remEditSaveRow" style="display:none;">
+        <button type="button" id="remEditSaveBtn" class="btn-action primary">Save</button>
+        <button type="button" id="remEditCancelBtn" class="btn-no">Back</button>
+      </div>
+    </div>
+  </div>
+  
+  <!-- Birthday / Event Wish Card HD PNG Modal -->
+  <div id="wishModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-card" style="max-width:410px;">
+      <div class="modal-title" id="wishModalTitle">Wish Card Preview</div>
+      <img id="wishPreviewImg" alt="Birthday Wish Card" />
+      <div class="modal-msg" id="wishMsgText" style="font-size:0.8rem;"></div>
+      <div class="modal-actions">
+        <button type="button" id="wishSendWaBtn" class="btn-action primary" style="background:linear-gradient(145deg,#25D366,#128C7E);">WhatsApp Send</button>
+        <button type="button" id="wishDownloadBtn" class="btn-action">Save PNG</button>
+        <button type="button" id="wishCloseBtn" class="btn-no">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./app.js?v=15"></script>
+</body>
+</html>

@@ -1,0 +1,916 @@
+(function () {
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });
+  }
+  const STORAGE_KEY = "diary_2027_pages_v17";
+  const REM_KEY = "diary_2027_reminders_v17";
+  const TAGS_KEY = "diary_2027_tags_v17";
+  const THEME_KEY = "diary_2027_theme_v17";
+  const BACKUP_META_KEY = "diary_2027_backup_meta_v17";
+  const THEME_CFG_KEY = "diary_2027_theme_cfg_v17";
+  const DRIVE_CFG_KEY = "diary_2027_drive_cfg_v17";
+  const DEFAULT_TAGS = ["Birthday", "Wedding", "Anniversary", "Meeting"];
+
+  const diarySheet = document.getElementById("diarySheet");
+  const yearBtn = document.getElementById("yearBtn");
+  const yearText = document.getElementById("yearText");
+  const toolsDrawer = document.getElementById("toolsDrawer");
+  const pageDateInput = document.getElementById("pageDate");
+  const displayDay = document.getElementById("displayDay");
+  const displayMonthShort = document.getElementById("displayMonthShort");
+  const displayWeekday = document.getElementById("displayWeekday");
+  const displayFullDate = document.getElementById("displayFullDate");
+  const pageBody = document.getElementById("pageBody");
+  const imageLayer = document.getElementById("imageLayer");
+  const diaryEditor = document.getElementById("diaryEditor");
+  const pageVoicesEl = document.getElementById("pageVoices");
+  const saveState = document.getElementById("saveState");
+  const backupInfo = document.getElementById("backupInfo");
+  const statusText = document.getElementById("statusText");
+  const wordCount = document.getElementById("wordCount");
+  const addImageBtn = document.getElementById("addImageBtn");
+  const imageFileInput = document.getElementById("imageFileInput");
+  const exportPngBtn = document.getElementById("exportPngBtn");
+  const exportPdfBtn = document.getElementById("exportPdfBtn");
+  const btnAllEntries = document.getElementById("btnAllEntries");
+  const btnReminders = document.getElementById("btnReminders");
+  const btnCalendar = document.getElementById("btnCalendar");
+  const voiceTypeBtn = document.getElementById("voiceTypeBtn");
+  const recordAudioBtn = document.getElementById("recordAudioBtn");
+  const themeBtn = document.getElementById("themeBtn");
+  const manualBackupBtn = document.getElementById("manualBackupBtn");
+  const restoreBtn = document.getElementById("restoreBtn");
+  const restoreFileInput = document.getElementById("restoreFileInput");
+  const driveSyncBtn = document.getElementById("driveSyncBtn");
+  const autoBackupCheck = document.getElementById("autoBackupCheck");
+  const panelEntries = document.getElementById("panelEntries");
+  const panelReminders = document.getElementById("panelReminders");
+  const panelCalendar = document.getElementById("panelCalendar");
+  const panelTheme = document.getElementById("panelTheme");
+  const panelDrive = document.getElementById("panelDrive");
+  const entriesContainer = document.getElementById("entriesContainer");
+  const tagPillsEl = document.getElementById("tagPills");
+  const newTagInput = document.getElementById("newTagInput");
+  const addTagBtn = document.getElementById("addTagBtn");
+  const remTagSelect = document.getElementById("remTagSelect");
+  const remDateInput = document.getElementById("remDateInput");
+  const remDaysBefore = document.getElementById("remDaysBefore");
+  const remDisplayMode = document.getElementById("remDisplayMode");
+  const remRepeatYearly = document.getElementById("remRepeatYearly");
+  const remTitleInput = document.getElementById("remTitleInput");
+  const remPhoneInput = document.getElementById("remPhoneInput");
+  const remWaBtn = document.getElementById("remWaBtn");
+  const addRemBtn = document.getElementById("addRemBtn");
+  const toggleRemAddBtn = document.getElementById("toggleRemAddBtn");
+  const remAddBox = document.getElementById("remAddBox");
+  const remindersContainer = document.getElementById("remindersContainer");
+  const calMonthTitle = document.getElementById("calMonthTitle");
+  const calGrid = document.getElementById("calGrid");
+  const calPhotoCard = document.getElementById("calPhotoCard");
+  const calExportPngBtn = document.getElementById("calExportPngBtn");
+  const calExportPdfBtn = document.getElementById("calExportPdfBtn");
+  const confirmModal = document.getElementById("confirmModal");
+  const confirmTitle = document.getElementById("confirmTitle");
+  const confirmMsg = document.getElementById("confirmMsg");
+  const confirmYesBtn = document.getElementById("confirmYesBtn");
+  const confirmNoBtn = document.getElementById("confirmNoBtn");
+  const remBellBtn = document.getElementById("remBellBtn");
+  const remCountdownPill = document.getElementById("remCountdownPill");
+  const pngPreviewModal = document.getElementById("pngPreviewModal");
+  const pngPreviewImg = document.getElementById("pngPreviewImg");
+  const pngShareBtn = document.getElementById("pngShareBtn");
+  const pngCloseBtn = document.getElementById("pngCloseBtn");
+
+  const remDetailPopup = document.getElementById("remDetailPopup");
+  const remDetailTitle = document.getElementById("remDetailTitle");
+  const remDetailBody = document.getElementById("remDetailBody");
+  const remDetailEditBtn = document.getElementById("remDetailEditBtn");
+  const remDetailCloseBtn = document.getElementById("remDetailCloseBtn");
+
+  const remActionModal = document.getElementById("remActionModal");
+  const remActionTitle = document.getElementById("remActionTitle");
+  const remActionMsg = document.getElementById("remActionMsg");
+  const remEditForm = document.getElementById("remEditForm");
+  const remEditTitle = document.getElementById("remEditTitle");
+  const remEditPhone = document.getElementById("remEditPhone");
+  const wishModal = document.getElementById("wishModal");
+  const wishModalTitle = document.getElementById("wishModalTitle");
+  const wishPreviewImg = document.getElementById("wishPreviewImg");
+  const wishMsgText = document.getElementById("wishMsgText");
+  const wishSendWaBtn = document.getElementById("wishSendWaBtn");
+  const wishDownloadBtn = document.getElementById("wishDownloadBtn");
+  const wishCloseBtn = document.getElementById("wishCloseBtn");
+  const remEditTag = document.getElementById("remEditTag");
+  const remEditDate = document.getElementById("remEditDate");
+  const remEditDaysBefore = document.getElementById("remEditDaysBefore");
+  const remEditMode = document.getElementById("remEditMode");
+  const remEditYearly = document.getElementById("remEditYearly");
+  const remActionButtons = document.getElementById("remActionButtons");
+  const remEditSaveRow = document.getElementById("remEditSaveRow");
+  const remEditOpenBtn = document.getElementById("remEditOpenBtn");
+  const remDeleteConfirmBtn = document.getElementById("remDeleteConfirmBtn");
+  const remActionCancelBtn = document.getElementById("remActionCancelBtn");
+  const remEditSaveBtn = document.getElementById("remEditSaveBtn");
+  const remEditCancelBtn = document.getElementById("remEditCancelBtn");
+
+  let pendingConfirmCallback = null;
+  let pages = loadJSON(STORAGE_KEY, {});
+  let reminders = loadJSON(REM_KEY, []);
+  let tags = loadJSON(TAGS_KEY, DEFAULT_TAGS);
+  let backupMeta = loadJSON(BACKUP_META_KEY, { autoDaily: true, lastBackupDate: null });
+  let currentDate = getTodayStr();
+  let activeTagFilter = "ALL";
+  let calCursor = new Date();
+  let saveTimer = null;
+  let audioCtx = null;
+  let lastExportedDataUrl = "";
+  let lastExportedFilename = "diary.png";
+  let isFlipping = false;
+  let activeReminderItem = null;
+  let activeReminderDiff = 0;
+  let activeReminderOccDt = null;
+  let remActionTargetId = null;
+
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let recognition = null, isListening = false, mediaRecorder = null, audioChunks = [], recordStart = 0;
+
+  if (localStorage.getItem(THEME_KEY) === "dark") document.body.classList.add("dark");
+  autoBackupCheck.checked = backupMeta.autoDaily !== false;
+  remDateInput.value = currentDate;
+
+  function getTodayStr() {
+    const d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+  function loadJSON(key, fallback) {
+    try { const val = JSON.parse(localStorage.getItem(key)); return val !== null && val !== undefined ? val : fallback; }
+    catch (e) { return fallback; }
+  }
+  function saveJSON(key, val) {
+    try { localStorage.setItem(key, JSON.stringify(val)); return true; }
+    catch (e) { statusText.textContent = "Storage full"; return false; }
+  }
+  function parseDateLocal(ds) {
+    const p = ds.split("-").map(Number);
+    return new Date(p[0], p[1] - 1, p[2]);
+  }
+  function formatShortDate(dt) {
+    return dt.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  }
+  function isYearlyReminder(r) {
+    return r && (r.repeatYearly === true || r.tag === "Birthday" || r.tag === "Anniversary");
+  }
+  function getOccurrenceForYear(remDateStr, baseDt, repeatYearly, daysBefore) {
+    const rDt = parseDateLocal(remDateStr);
+    if (!repeatYearly) return rDt;
+    let occ = new Date(baseDt.getFullYear(), rDt.getMonth(), rDt.getDate());
+    const diff = Math.round((occ - baseDt) / 86400000);
+    if (diff < -daysBefore) {
+      occ = new Date(baseDt.getFullYear() + 1, rDt.getMonth(), rDt.getDate());
+    }
+    return occ;
+  }
+
+
+  let lastWishDataUrl = "";
+  let lastWishFilename = "wish-card.png";
+  let lastWishPhone = "";
+  let lastWishMessage = "";
+
+  function formatWaPhone(raw) {
+    let digits = String(raw || "").replace(/\D/g, "");
+    if (!digits) return "";
+    if (digits.length === 10) return "91" + digits;
+    if (digits.length === 11 && digits.startsWith("0")) return "91" + digits.slice(1);
+    return digits;
+  }
+
+  function generateWishCardDataUrl(rem, occDt) {
+    const W = 900, H = 1080;
+    const c = document.createElement("canvas");
+    c.width = W; c.height = H;
+    const ctx = c.getContext("2d");
+
+    // Rich dark-emerald & royal-gold festive gradient background
+    const bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, "#0f2922");
+    bg.addColorStop(0.5, "#194a3b");
+    bg.addColorStop(1, "#0b1e18");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle radial glow behind cake
+    const glow = ctx.createRadialGradient(W/2, 540, 30, W/2, 540, 380);
+    glow.addColorStop(0, "rgba(253, 224, 71, 0.30)");
+    glow.addColorStop(0.5, "rgba(212, 171, 99, 0.12)");
+    glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, W, H);
+
+    // Decorative gold double border
+    ctx.strokeStyle = "rgba(212, 171, 99, 0.85)";
+    ctx.lineWidth = 6;
+    ctx.strokeRect(36, 36, W - 72, H - 72);
+    ctx.strokeStyle = "rgba(255, 244, 214, 0.45)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(50, 50, W - 100, H - 100);
+
+    // Confetti dots & streamers
+    const colors = ["#fde047", "#f59e0b", "#ec4899", "#34d399", "#60a5fa", "#ffffff"];
+    for (let i = 0; i < 65; i++) {
+      ctx.fillStyle = colors[i % colors.length];
+      ctx.globalAlpha = 0.72;
+      const cx = 75 + ((i * 137) % (W - 150));
+      const cy = 75 + ((i * 89) % 340);
+      ctx.beginPath();
+      ctx.arc(cx, cy, (i % 3 === 0 ? 7 : 4.5), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // 3D Balloons (left & right)
+    function drawBalloon(bx, by, br, col1, col2) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(bx, by + br + 8);
+      ctx.quadraticCurveTo(bx - 12, by + br + 55, bx + 6, by + br + 110);
+      ctx.strokeStyle = "rgba(255,255,255,0.45)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      const bgB = ctx.createRadialGradient(bx - br*0.3, by - br*0.3, 6, bx, by, br);
+      bgB.addColorStop(0, col1);
+      bgB.addColorStop(1, col2);
+      ctx.fillStyle = bgB;
+      ctx.beginPath();
+      ctx.ellipse(bx, by, br * 0.88, br, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    drawBalloon(150, 210, 52, "#fde68a", "#d97706");
+    drawBalloon(750, 200, 52, "#fbcfe8", "#db2777");
+    drawBalloon(210, 290, 38, "#6ee7b7", "#059669");
+    drawBalloon(690, 285, 38, "#93c5fd", "#2563eb");
+
+    // 3D Layered Cake Illustration
+    // Plate shadow & plate
+    ctx.fillStyle = "rgba(0,0,0,0.35)";
+    ctx.beginPath(); ctx.ellipse(W/2, 668, 225, 34, 0, 0, Math.PI*2); ctx.fill();
+    const plateGrad = ctx.createLinearGradient(W/2 - 210, 640, W/2 + 210, 670);
+    plateGrad.addColorStop(0, "#e5e7eb"); plateGrad.addColorStop(0.5, "#ffffff"); plateGrad.addColorStop(1, "#9ca3af");
+    ctx.fillStyle = plateGrad;
+    ctx.beginPath(); ctx.ellipse(W/2, 650, 210, 28, 0, 0, Math.PI*2); ctx.fill();
+
+    // Bottom cake tier (3D chocolate/gold)
+    const tier1 = ctx.createLinearGradient(W/2 - 150, 530, W/2 + 150, 645);
+    tier1.addColorStop(0, "#7c2d12"); tier1.addColorStop(0.45, "#b45309"); tier1.addColorStop(1, "#451a03");
+    ctx.fillStyle = tier1;
+    ctx.beginPath(); ctx.roundRect(W/2 - 155, 535, 310, 110, 22); ctx.fill();
+    // Icing drip bottom tier
+    ctx.fillStyle = "#fffbeb";
+    ctx.beginPath(); ctx.roundRect(W/2 - 158, 525, 316, 36, 18); ctx.fill();
+    for (let dx = -125; dx <= 125; dx += 50) {
+      ctx.beginPath(); ctx.arc(W/2 + dx, 560, 16, 0, Math.PI); ctx.fill();
+    }
+
+    // Top cake tier
+    const tier2 = ctx.createLinearGradient(W/2 - 105, 430, W/2 + 105, 535);
+    tier2.addColorStop(0, "#9d174d"); tier2.addColorStop(0.5, "#ec4899"); tier2.addColorStop(1, "#831843");
+    ctx.fillStyle = tier2;
+    ctx.beginPath(); ctx.roundRect(W/2 - 105, 438, 210, 92, 18); ctx.fill();
+    ctx.fillStyle = "#fef3c7";
+    ctx.beginPath(); ctx.roundRect(W/2 - 108, 428, 216, 30, 15); ctx.fill();
+    for (let dx = -80; dx <= 80; dx += 40) {
+      ctx.beginPath(); ctx.arc(W/2 + dx, 458, 12, 0, Math.PI); ctx.fill();
+    }
+
+    // 3 Glowing Candles
+    [-46, 0, 46].forEach(function (ox) {
+      const cx = W/2 + ox;
+      ctx.fillStyle = "#fde047";
+      ctx.fillRect(cx - 8, 368, 16, 62);
+      ctx.fillStyle = "#f59e0b";
+      ctx.fillRect(cx - 2, 368, 4, 62);
+      // Flame
+      const fGrad = ctx.createRadialGradient(cx, 352, 2, cx, 352, 22);
+      fGrad.addColorStop(0, "#ffffff");
+      fGrad.addColorStop(0.35, "#fde047");
+      fGrad.addColorStop(0.7, "#f97316");
+      fGrad.addColorStop(1, "rgba(249,115,22,0)");
+      ctx.fillStyle = fGrad;
+      ctx.beginPath(); ctx.arc(cx, 352, 22, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = "#fef08a";
+      ctx.beginPath(); ctx.ellipse(cx, 352, 6, 13, 0, 0, Math.PI*2); ctx.fill();
+    });
+
+    // Header text
+    const isBday = rem.tag === "Birthday";
+    const isAnniv = rem.tag === "Anniversary";
+    const heading = isBday ? "HAPPY BIRTHDAY" : (isAnniv ? "HAPPY ANNIVERSARY" : rem.tag.toUpperCase());
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#fde047";
+    ctx.font = "700 54px Georgia, serif";
+    ctx.shadowColor = "rgba(0,0,0,0.45)";
+    ctx.shadowBlur = 14;
+    ctx.fillText(heading, W/2, 165);
+
+    // Person / Event Name
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "700 66px Georgia, serif";
+    ctx.fillText(rem.title, W/2, 255);
+    ctx.shadowBlur = 0;
+
+    // Date pill
+    const dateStr = occDt ? formatShortDate(occDt) : rem.date;
+    ctx.fillStyle = "rgba(212, 171, 99, 0.28)";
+    ctx.beginPath(); ctx.roundRect(W/2 - 140, 282, 280, 44, 22); ctx.fill();
+    ctx.strokeStyle = "rgba(253, 224, 71, 0.7)";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = "#fef3c7";
+    ctx.font = "700 22px sans-serif";
+    ctx.fillText(dateStr, W/2, 312);
+
+    // Wish Message
+    ctx.fillStyle = "#fef9c3";
+    ctx.font = "600 28px sans-serif";
+    const line1 = isBday
+      ? "Wishing you joy, good health,"
+      : (isAnniv ? "Wishing you endless love & happiness" : "Sending you warm wishes");
+    const line2 = isBday
+      ? "and a wonderful year ahead!"
+      : (isAnniv ? "on your special day!" : "for a great day ahead!");
+    ctx.fillText(line1, W/2, 775);
+    ctx.fillText(line2, W/2, 818);
+
+    // Malayalam line
+    ctx.fillStyle = "#a7f3d0";
+    ctx.font = "600 28px sans-serif";
+    const mlLine = isBday
+      ? "സന്തോഷവും ആരോഗ്യവും നിറഞ്ഞ ജന്മദിനാശംസകൾ!"
+      : (isAnniv ? "സ്നേഹവും സന്തോഷവും നിറഞ്ഞ വാർഷികാശംസകൾ!" : "എല്ലാവിധ ആശംസകളും!");
+    ctx.fillText(mlLine, W/2, 895);
+
+    // Footer brand
+    ctx.fillStyle = "rgba(255,255,255,0.55)";
+    ctx.font = "600 18px sans-serif";
+    ctx.fillText("Digital Diary 2027", W/2, 995);
+
+    return c.toDataURL("image/png");
+  }
+
+  function openWishCardModal(rem, occDt) {
+    if (!rem || !wishModal) return;
+    const targetDt = occDt || parseDateLocal(rem.date);
+    lastWishDataUrl = generateWishCardDataUrl(rem, targetDt);
+    lastWishFilename = "wish-" + (rem.title || "card").toLowerCase().replace(/[^a-z0-9]+/g, "-") + ".png";
+    lastWishPhone = formatWaPhone(rem.phone || "");
+    const isBday = rem.tag === "Birthday";
+    const isAnniv = rem.tag === "Anniversary";
+    const head = isBday ? "Happy Birthday" : (isAnniv ? "Happy Anniversary" : "Warm Wishes");
+    lastWishMessage = head + " " + rem.title + "! 🎉🎂\nWishing you joy, good health & happiness ahead!\n" + (isBday ? "സന്തോഷവും ആരോഗ്യവും നിറഞ്ഞ ജന്മദിനാശംസകൾ!" : "എല്ലാവിധ ആശംസകളും!");
+
+    wishModalTitle.textContent = "Wish Card • " + rem.title;
+    wishPreviewImg.src = lastWishDataUrl;
+    wishMsgText.textContent = rem.phone ? ("WhatsApp: +" + lastWishPhone) : "No mobile number saved — Edit reminder to add phone number.";
+    wishModal.classList.add("open");
+  }
+
+  if (wishCloseBtn) wishCloseBtn.addEventListener("click", function () { wishModal.classList.remove("open"); });
+  if (wishDownloadBtn) wishDownloadBtn.addEventListener("click", function () {
+    if (lastWishDataUrl) downloadDataUrl(lastWishDataUrl, lastWishFilename);
+  });
+  if (wishSendWaBtn) wishSendWaBtn.addEventListener("click", async function () {
+    if (!lastWishDataUrl) return;
+    // Try native Web Share API with PNG image file (works great on mobile Android/iOS Chrome)
+    try {
+      const res = await fetch(lastWishDataUrl);
+      const blob = await res.blob();
+      const file = new File([blob], lastWishFilename, { type: "image/png" });
+      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: lastWishFilename, text: lastWishMessage });
+        return;
+      }
+    } catch (e) {}
+    // Fallback: download PNG and open direct WhatsApp link to the phone number
+    downloadDataUrl(lastWishDataUrl, lastWishFilename);
+    const waUrl = lastWishPhone
+      ? ("https://wa.me/" + lastWishPhone + "?text=" + encodeURIComponent(lastWishMessage))
+      : ("https://wa.me/?text=" + encodeURIComponent(lastWishMessage));
+    window.open(waUrl, "_blank");
+    statusText.textContent = "PNG saved — attach in WhatsApp";
+  });
+
+  function openReminderDetailPopup(customRem) {
+    const item = customRem || activeReminderItem;
+    if (!item || !remDetailPopup) return;
+    activeReminderItem = item;
+    const currDt = parseDateLocal(currentDate);
+    const yearly = isYearlyReminder(item);
+    const daysBefore = typeof item.daysBefore === "number" ? item.daysBefore : 2;
+    const occDt = customRem ? getOccurrenceForYear(item.date, currDt, yearly, daysBefore) : (activeReminderOccDt || parseDateLocal(item.date));
+    const diffDays = Math.round((occDt - currDt) / 86400000);
+    const origDt = parseDateLocal(item.date);
+    const yearsCount = occDt.getFullYear() - origDt.getFullYear();
+    let statusLabel = "";
+    if (diffDays === 0) statusLabel = "Event day";
+    else if (diffDays > 0) statusLabel = diffDays + " days left";
+    else statusLabel = "Past date (" + Math.abs(diffDays) + " days ago)";
+
+    remDetailTitle.textContent = item.tag + " • " + item.title;
+    remDetailBody.innerHTML =
+      "<div><strong>Event Date:</strong> " + formatShortDate(occDt) + "</div>" +
+      "<div><strong>Status:</strong> " + statusLabel + "</div>" +
+      "<div><strong>Repeat:</strong> " + (yearly ? "Yearly" + (yearsCount > 0 ? " (" + yearsCount + " yr)" : "") : "One-time") + "</div>" +
+      "<div><strong>Original Date:</strong> " + item.date + "</div>";
+    remDetailPopup.classList.add("open");
+  }
+  if (remDetailCloseBtn) remDetailCloseBtn.addEventListener("click", function () { remDetailPopup.classList.remove("open"); });
+  if (remDetailEditBtn) {
+    remDetailEditBtn.addEventListener("click", function () {
+      remDetailPopup.classList.remove("open");
+      openReminderManageModal(activeReminderItem, true);
+    });
+  }
+
+  function openReminderManageModal(rem, startInEdit) {
+    if (!rem || !remActionModal) return;
+    remActionTargetId = rem.id;
+    remActionTitle.textContent = rem.tag + " • " + rem.title;
+    const yrLabel = isYearlyReminder(rem) ? " (Yearly)" : "";
+    remActionMsg.textContent = "Date: " + rem.date + yrLabel + " • Countdown: " + (typeof rem.daysBefore === "number" ? rem.daysBefore : 2) + " days before";
+    remActionModal.classList.add("open");
+    if (startInEdit) {
+      populateEditForm(rem);
+    } else {
+      remEditForm.style.display = "none";
+      remEditSaveRow.style.display = "none";
+      remActionButtons.style.display = "flex";
+    }
+  }
+  function populateEditForm(rem) {
+    remEditTag.innerHTML = "";
+    tags.forEach(function (t) {
+      const opt = document.createElement("option");
+      opt.value = t; opt.textContent = t;
+      if (t === rem.tag) opt.selected = true;
+      remEditTag.appendChild(opt);
+    });
+    remEditTitle.value = rem.title || "";
+    if (remEditPhone) remEditPhone.value = rem.phone || "";
+    remEditDate.value = rem.date || getTodayStr();
+    remEditDaysBefore.value = String(typeof rem.daysBefore === "number" ? rem.daysBefore : 2);
+    remEditMode.value = rem.displayMode || "bell";
+    remEditYearly.checked = isYearlyReminder(rem);
+    remActionButtons.style.display = "none";
+    remEditSaveRow.style.display = "flex";
+    remEditForm.style.display = "flex";
+  }
+  if (remActionCancelBtn) remActionCancelBtn.addEventListener("click", function () { remActionModal.classList.remove("open"); remActionTargetId = null; });
+  if (remEditOpenBtn) remEditOpenBtn.addEventListener("click", function () {
+    const rem = reminders.find(function (item) { return item.id === remActionTargetId; });
+    if (rem) populateEditForm(rem);
+  });
+  if (remEditCancelBtn) remEditCancelBtn.addEventListener("click", function () {
+    remEditForm.style.display = "none"; remEditSaveRow.style.display = "none"; remActionButtons.style.display = "flex";
+  });
+  if (remEditSaveBtn) remEditSaveBtn.addEventListener("click", function () {
+    const idx = reminders.findIndex(function (item) { return item.id === remActionTargetId; });
+    if (idx === -1) return;
+    const nextTitle = remEditTitle.value.trim();
+    if (!nextTitle) return;
+    reminders[idx] = Object.assign({}, reminders[idx], {
+      title: nextTitle,
+      phone: remEditPhone ? remEditPhone.value.trim() : (reminders[idx].phone || ""),
+      tag: remEditTag.value || reminders[idx].tag,
+      date: remEditDate.value || reminders[idx].date,
+      daysBefore: Math.max(0, Math.min(365, parseInt(remEditDaysBefore.value || "0", 10))),
+      displayMode: remEditMode.value || "bell",
+      repeatYearly: !!remEditYearly.checked
+    });
+    saveJSON(REM_KEY, reminders);
+    remActionModal.classList.remove("open"); remActionTargetId = null;
+    updateReminderHeaderIndicator(currentDate);
+    if (panelReminders && panelReminders.classList.contains("open")) renderTagsAndReminders();
+    statusText.textContent = "Reminder updated";
+  });
+  if (remDeleteConfirmBtn) remDeleteConfirmBtn.addEventListener("click", function () {
+    const targetId = remActionTargetId;
+    remActionModal.classList.remove("open"); remActionTargetId = null;
+    reminders = reminders.filter(function (item) { return item.id !== targetId; });
+    saveJSON(REM_KEY, reminders);
+    updateReminderHeaderIndicator(currentDate);
+    if (panelReminders && panelReminders.classList.contains("open")) renderTagsAndReminders();
+    statusText.textContent = "Reminder deleted";
+  });
+
+  function updateReminderHeaderIndicator(dateStr) {
+    const currDt = parseDateLocal(dateStr);
+    let activeRem = null, minDiff = Infinity;
+    reminders.forEach(function (r) {
+      if (!r || !r.date) return;
+      const yearly = isYearlyReminder(r);
+      const daysBefore = typeof r.daysBefore === "number" ? r.daysBefore : 2;
+      const occDt = getOccurrenceForYear(r.date, currDt, yearly, daysBefore);
+      const diffDays = Math.round((occDt - currDt) / 86400000);
+      if (diffDays === 0 || (diffDays > 0 && diffDays <= daysBefore)) {
+        if (diffDays < minDiff) { minDiff = diffDays; activeRem = { rem: r, diff: diffDays, occDt: occDt, yearly: yearly }; }
+      }
+    });
+    activeReminderItem = activeRem ? activeRem.rem : null;
+    activeReminderDiff = activeRem ? activeRem.diff : 0;
+    activeReminderOccDt = activeRem ? activeRem.occDt : null;
+
+    if (!activeRem) {
+      remBellBtn.classList.remove("visible");
+      remCountdownPill.classList.remove("visible");
+      if (remWaBtn) remWaBtn.classList.remove("visible");
+      return;
+    }
+    if (remWaBtn) {
+      const showWa = activeRem.diff === 0;
+      remWaBtn.classList.toggle("visible", showWa);
+    }
+    const dateLabel = formatShortDate(activeRem.occDt);
+    const origYear = parseDateLocal(activeRem.rem.date).getFullYear();
+    const yearsCount = activeRem.occDt.getFullYear() - origYear;
+    const yrSuffix = activeRem.yearly && yearsCount > 0 ? " (" + yearsCount + "yr)" : "";
+    const hasCountdownMode = activeRem.rem.displayMode === "countdown";
+
+    remBellBtn.classList.add("visible");
+    if (hasCountdownMode) {
+      remCountdownPill.textContent = (activeRem.diff === 0 ? "0d left" : activeRem.diff + "d left") + " • " + dateLabel + yrSuffix;
+      remCountdownPill.classList.add("visible");
+    } else {
+      remCountdownPill.textContent = dateLabel + " • " + activeRem.rem.title + yrSuffix;
+      remCountdownPill.classList.remove("visible");
+    }
+  }
+  if (remWaBtn) remWaBtn.addEventListener("click", function (e) { e.stopPropagation(); openWishCardModal(activeReminderItem, activeReminderOccDt); });
+  remBellBtn.addEventListener("click", function (e) { e.stopPropagation(); openReminderDetailPopup(); });
+  remCountdownPill.addEventListener("click", function (e) { e.stopPropagation(); openReminderDetailPopup(); });
+
+  function askYesNo(title, msg, onYes) {
+    confirmTitle.textContent = title; confirmMsg.textContent = msg;
+    pendingConfirmCallback = onYes; confirmModal.classList.add("open");
+  }
+  confirmYesBtn.addEventListener("click", function () { const cb = pendingConfirmCallback; confirmModal.classList.remove("open"); pendingConfirmCallback = null; if (cb) cb(); });
+  confirmNoBtn.addEventListener("click", function () { confirmModal.classList.remove("open"); pendingConfirmCallback = null; });
+
+  yearBtn.addEventListener("click", function (e) {
+    e.preventDefault(); e.stopPropagation();
+    toolsDrawer.classList.remove("reminders-focus");
+    const isOpen = toolsDrawer.classList.toggle("open");
+    yearBtn.classList.toggle("active", isOpen);
+    yearBtn.setAttribute("aria-expanded", String(isOpen));
+  });
+  function openSubPanel(panelEl, remindersOnly) {
+    [panelEntries, panelReminders, panelCalendar, panelTheme, panelDrive].forEach(function (p) {
+      if (p && p !== panelEl) p.classList.remove("open");
+    });
+    const willOpen = !panelEl.classList.contains("open");
+    panelEl.classList.toggle("open", willOpen);
+    if (remindersOnly) {
+      toolsDrawer.classList.toggle("reminders-focus", willOpen);
+      if (willOpen) toolsDrawer.classList.add("open");
+    } else {
+      toolsDrawer.classList.remove("reminders-focus");
+    }
+  }
+  document.querySelectorAll("[data-close-panel]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const el = document.getElementById(btn.getAttribute("data-close-panel"));
+      if (el) el.classList.remove("open");
+      toolsDrawer.classList.remove("reminders-focus");
+    });
+  });
+
+  function getDateParts(dateStr) {
+    const dt = parseDateLocal(dateStr);
+    return {
+      day: String(dt.getDate()).padStart(2, "0"),
+      monthShort: dt.toLocaleDateString("en-US", { month: "short" }).toUpperCase(),
+      weekday: dt.toLocaleDateString("en-US", { weekday: "long" }),
+      full: dt.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }),
+      year: dt.getFullYear()
+    };
+  }
+  function updateHeaderDate(dateStr) {
+    const info = getDateParts(dateStr);
+    displayDay.textContent = info.day; displayMonthShort.textContent = info.monthShort;
+    displayWeekday.textContent = info.weekday; displayFullDate.textContent = info.full;
+    yearText.textContent = String(info.year === new Date().getFullYear() ? 2027 : info.year);
+    updateReminderHeaderIndicator(dateStr);
+  }
+  function autoGrowEditor() { diaryEditor.style.height = "auto"; const minH = Math.max(window.innerHeight * 0.65, 360); diaryEditor.style.height = Math.max(diaryEditor.scrollHeight, minH) + "px"; }
+  function updateWordCount() { const t = diaryEditor.value.trim(); const c = t ? t.split(/\s+/).length : 0; wordCount.textContent = c + (c === 1 ? " word" : " words"); }
+  function ensurePageObj(dateStr) { if (!pages[dateStr]) pages[dateStr] = { text: "", voices: [], images: [] }; if (!pages[dateStr].images) pages[dateStr].images = []; if (!pages[dateStr].voices) pages[dateStr].voices = []; return pages[dateStr]; }
+  function loadPageForDate(dateStr) {
+    currentDate = dateStr; pageDateInput.value = dateStr; updateHeaderDate(dateStr);
+    const entry = pages[dateStr] || { text: "", voices: [], images: [] };
+    diaryEditor.value = entry.text || ""; renderVoices(entry.voices || []); renderImages(entry.images || []);
+    updateWordCount(); autoGrowEditor();
+    saveState.textContent = (entry.text || (entry.voices && entry.voices.length) || (entry.images && entry.images.length)) ? "Saved" : "New page";
+    applyThemeForCurrentPage();
+  }
+  function saveCurrentPage() {
+    const existing = ensurePageObj(currentDate); existing.text = diaryEditor.value; existing.updatedAt = Date.now();
+    if (!existing.text.trim() && !existing.voices.length && !existing.images.length) delete pages[currentDate];
+    if (saveJSON(STORAGE_KEY, pages)) saveState.textContent = "Saved";
+    updateWordCount();
+  }
+  diaryEditor.addEventListener("input", function () { autoGrowEditor(); updateWordCount(); saveState.textContent = "Saving..."; clearTimeout(saveTimer); saveTimer = setTimeout(saveCurrentPage, 300); });
+  window.addEventListener("resize", autoGrowEditor);
+  pageDateInput.addEventListener("change", function () { if (pageDateInput.value) loadPageForDate(pageDateInput.value); });
+
+  addImageBtn.addEventListener("click", function () { imageFileInput.click(); });
+  imageFileInput.addEventListener("change", function () {
+    const file = imageFileInput.files && imageFileInput.files[0]; if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function () {
+      const entry = ensurePageObj(currentDate);
+      entry.images.push({ id: Date.now() + Math.random(), src: String(reader.result || ""), x: 28, y: 40, locked: false });
+      saveJSON(STORAGE_KEY, pages); renderImages(entry.images); statusText.textContent = "Drag photo & tap Lock";
+    };
+    reader.readAsDataURL(file); imageFileInput.value = "";
+  });
+  function renderImages(images) {
+    imageLayer.innerHTML = "";
+    images.forEach(function (imgObj, idx) {
+      const box = document.createElement("div"); box.className = "photo-sticker" + (imgObj.locked ? " locked" : "");
+      box.style.left = (imgObj.x || 24) + "px"; box.style.top = (imgObj.y || 32) + "px";
+      const img = document.createElement("img"); img.src = imgObj.src; box.appendChild(img);
+      const ctrls = document.createElement("div"); ctrls.className = "sticker-controls";
+      const lockBtn = document.createElement("button"); lockBtn.type = "button"; lockBtn.className = "sticker-btn" + (imgObj.locked ? " lock-on" : ""); lockBtn.textContent = imgObj.locked ? "Locked" : "Lock";
+      lockBtn.addEventListener("click", function (e) { e.stopPropagation(); imgObj.locked = !imgObj.locked; saveJSON(STORAGE_KEY, pages); renderImages(images); });
+      const delBtn = document.createElement("button"); delBtn.type = "button"; delBtn.className = "sticker-btn del"; delBtn.textContent = "✕";
+      delBtn.addEventListener("click", function (e) { e.stopPropagation(); askYesNo("Delete Photo?", "Remove this photo from the page?", function () { images.splice(idx, 1); saveJSON(STORAGE_KEY, pages); renderImages(images); }); });
+      ctrls.appendChild(lockBtn); ctrls.appendChild(delBtn); box.appendChild(ctrls);
+      let dragging = false, startX = 0, startY = 0, origX = 0, origY = 0;
+      box.addEventListener("pointerdown", function (e) { if (imgObj.locked || e.target.tagName === "BUTTON") return; dragging = true; box.setPointerCapture(e.pointerId); startX = e.clientX; startY = e.clientY; origX = imgObj.x || 0; origY = imgObj.y || 0; });
+      box.addEventListener("pointermove", function (e) { if (!dragging || imgObj.locked) return; const maxX = Math.max(0, pageBody.clientWidth - box.offsetWidth); const maxY = Math.max(0, pageBody.clientHeight - box.offsetHeight); const nx = Math.min(maxX, Math.max(0, origX + (e.clientX - startX))); const ny = Math.min(maxY, Math.max(0, origY + (e.clientY - startY))); imgObj.x = nx; imgObj.y = ny; box.style.left = nx + "px"; box.style.top = ny + "px"; });
+      box.addEventListener("pointerup", function () { if (!dragging) return; dragging = false; saveJSON(STORAGE_KEY, pages); });
+      imageLayer.appendChild(box);
+    });
+  }
+
+  function downloadDataUrl(dataUrl, filename) { const a = document.createElement("a"); a.href = dataUrl; a.download = filename; document.body.appendChild(a); a.click(); document.body.removeChild(a); }
+  async function exportPageAsPng() {
+    const wasOpen = toolsDrawer.classList.contains("open"); toolsDrawer.classList.remove("open"); document.body.classList.add("exporting");
+    try {
+      const width = 900; const lines = (diaryEditor.value || "").split("\n"); const entry = pages[currentDate] || { images: [] };
+      const height = Math.max(1150, 260 + lines.length * 42 + (entry.images ? entry.images.length * 240 : 0));
+      const canvas = document.createElement("canvas"); canvas.width = width; canvas.height = height; const ctx = canvas.getContext("2d");
+      ctx.fillStyle = document.body.classList.contains("dark") ? "#191c1b" : "#fffdf8"; ctx.fillRect(0, 0, width, height);
+      ctx.fillStyle = "#1c4b3c"; ctx.fillRect(0, 0, 12, height);
+      ctx.fillStyle = document.body.classList.contains("dark") ? "#eeebe4" : "#1e1c19"; ctx.font = "700 34px Georgia, serif"; ctx.fillText(displayFullDate.textContent, 44, 72);
+      ctx.fillStyle = "#a57f3d"; ctx.fillText("2027", width - 130, 72);
+      const _pngUrl = canvas.toDataURL("image/png"); openPngPreview(_pngUrl, "diary-" + currentDate + ".png"); downloadDataUrl(_pngUrl, "diary-" + currentDate + ".png"); statusText.textContent = "PNG exported";
+    } finally { document.body.classList.remove("exporting"); if (wasOpen) toolsDrawer.classList.add("open"); }
+  }
+  exportPngBtn.addEventListener("click", exportPageAsPng);
+  exportPdfBtn.addEventListener("click", function () { const wasOpen = toolsDrawer.classList.contains("open"); toolsDrawer.classList.remove("open"); window.print(); if (wasOpen) toolsDrawer.classList.add("open"); });
+
+  btnCalendar.addEventListener("click", function () { openSubPanel(panelCalendar, false); renderCalendar(); });
+  document.getElementById("calPrevBtn").addEventListener("click", function () { calCursor.setMonth(calCursor.getMonth() - 1); renderCalendar(); });
+  document.getElementById("calNextBtn").addEventListener("click", function () { calCursor.setMonth(calCursor.getMonth() + 1); renderCalendar(); });
+  function renderCalendar() {
+    const y = calCursor.getFullYear(), m = calCursor.getMonth();
+    calMonthTitle.textContent = new Date(y, m, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" });
+    calGrid.innerHTML = "";
+    ["S","M","T","W","T","F","S"].forEach(function (h) { const el = document.createElement("div"); el.className = "cal-head"; el.textContent = h; calGrid.appendChild(el); });
+    const firstDay = new Date(y, m, 1).getDay(); const daysInMonth = new Date(y, m + 1, 0).getDate();
+    for (let i = 0; i < firstDay; i++) calGrid.appendChild(document.createElement("div"));
+    for (let d = 1; d <= daysInMonth; d++) {
+      const ds = y + "-" + String(m + 1).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+      const dtObj = parseDateLocal(ds);
+      const btn = document.createElement("button"); btn.type = "button"; btn.className = "cal-day";
+      const hasRem = reminders.some(function (r) {
+        if (!r.date) return false;
+        if (r.date === ds) return true;
+        if (isYearlyReminder(r)) { const rDt = parseDateLocal(r.date); return rDt.getMonth() === dtObj.getMonth() && rDt.getDate() === dtObj.getDate(); }
+        return false;
+      });
+      if (pages[ds] || hasRem) btn.classList.add("has-dot");
+      if (ds === currentDate) btn.classList.add("selected");
+      btn.textContent = String(d);
+      btn.addEventListener("click", function () { loadPageForDate(ds); renderCalendar(); });
+      calGrid.appendChild(btn);
+    }
+    renderCalendarPhotoCard(currentDate);
+  }
+  function renderCalendarPhotoCard(ds) {
+    const entry = pages[ds] || {}; const dtObj = parseDateLocal(ds);
+    const dayRems = reminders.filter(function (r) {
+      if (!r.date) return false;
+      if (r.date === ds) return true;
+      if (isYearlyReminder(r)) { const rDt = parseDateLocal(r.date); return rDt.getMonth() === dtObj.getMonth() && rDt.getDate() === dtObj.getDate(); }
+      return false;
+    });
+    const photoSrc = (entry.images && entry.images[0] && entry.images[0].src) || "";
+    calPhotoCard.innerHTML = '<div style="font-weight:700;font-size:0.95rem;">' + ds + '</div>' +
+      (photoSrc ? '<img src="' + photoSrc + '" alt="Calendar photo" />' : '') +
+      '<div style="font-size:0.86rem;white-space:pre-wrap;">' + ((entry.text || "").trim() || "No details") + '</div>' +
+      (dayRems.length ? '<div style="font-size:0.78rem;color:var(--gold);font-weight:600;">' + dayRems.map(function (r) { return r.tag + ": " + r.title; }).join(" • ") + '</div>' : '');
+  }
+  calExportPngBtn.addEventListener("click", exportPageAsPng);
+  calExportPdfBtn.addEventListener("click", function () { window.print(); });
+
+  btnAllEntries.addEventListener("click", function () { openSubPanel(panelEntries, false); renderAllEntries(); });
+  function renderAllEntries() {
+    entriesContainer.innerHTML = "";
+    const dates = Object.keys(pages).filter(function (d) { const p = pages[d]; return p && ((p.text && p.text.trim()) || (p.voices && p.voices.length) || (p.images && p.images.length)); }).sort().reverse();
+    if (!dates.length) { entriesContainer.innerHTML = '<div style="font-size:0.84rem;color:var(--muted);">No entries yet.</div>'; return; }
+    dates.forEach(function (d) {
+      const card = document.createElement("div"); card.className = "entry-list-card"; const head = document.createElement("div"); head.className = "entry-list-head";
+      const dt = document.createElement("button"); dt.type = "button"; dt.className = "entry-date-tag"; dt.textContent = d;
+      dt.addEventListener("click", function () { loadPageForDate(d); toolsDrawer.classList.remove("open"); toolsDrawer.classList.remove("reminders-focus"); yearBtn.classList.remove("active"); });
+      const del = document.createElement("button"); del.type = "button"; del.className = "del-btn"; del.textContent = "Delete";
+      del.addEventListener("click", function () { askYesNo("Delete Entry?", "Delete entry for " + d + "?", function () { delete pages[d]; saveJSON(STORAGE_KEY, pages); if (currentDate === d) loadPageForDate(d); renderAllEntries(); }); });
+      head.appendChild(dt); head.appendChild(del); const body = document.createElement("div"); body.className = "entry-text-preview"; body.textContent = (pages[d].text || "").trim() || "(Media)";
+      card.appendChild(head); card.appendChild(body); entriesContainer.appendChild(card);
+    });
+  }
+
+  btnReminders.addEventListener("click", function () {
+    openSubPanel(panelReminders, true);
+    remAddBox.classList.remove("open");
+    renderTagsAndReminders();
+  });
+  if (toggleRemAddBtn) {
+    toggleRemAddBtn.addEventListener("click", function () {
+      remAddBox.classList.toggle("open");
+      renderTagsAndReminders();
+    });
+  }
+  remTagSelect.addEventListener("change", function () {
+    if (remRepeatYearly && (remTagSelect.value === "Birthday" || remTagSelect.value === "Anniversary")) remRepeatYearly.checked = true;
+  });
+
+  function renderTagsAndReminders() {
+    tagPillsEl.innerHTML = ""; remTagSelect.innerHTML = "";
+    const all = document.createElement("button"); all.type = "button"; all.className = "tag-pill" + (activeTagFilter === "ALL" ? " active" : ""); all.textContent = "All";
+    all.addEventListener("click", function () { activeTagFilter = "ALL"; renderTagsAndReminders(); }); tagPillsEl.appendChild(all);
+    tags.forEach(function (t) {
+      const p = document.createElement("button"); p.type = "button"; p.className = "tag-pill" + (activeTagFilter === t ? " active" : ""); p.textContent = t;
+      p.addEventListener("click", function () { activeTagFilter = t; remTagSelect.value = t; renderTagsAndReminders(); }); tagPillsEl.appendChild(p);
+      const o = document.createElement("option"); o.value = t; o.textContent = t; remTagSelect.appendChild(o);
+    });
+    if (tags.includes(activeTagFilter)) remTagSelect.value = activeTagFilter;
+    if (remRepeatYearly && (remTagSelect.value === "Birthday" || remTagSelect.value === "Anniversary")) remRepeatYearly.checked = true;
+
+    remindersContainer.innerHTML = "";
+    const list = reminders.filter(function (r) { return activeTagFilter === "ALL" || r.tag === activeTagFilter; });
+    if (!list.length) { remindersContainer.innerHTML = '<div style="font-size:0.84rem;color:var(--muted);">No reminders. Tap + to add.</div>'; return; }
+    list.forEach(function (r) {
+      const card = document.createElement("div"); card.className = "entry-list-card";
+      const head = document.createElement("div"); head.className = "entry-list-head";
+      const sp = document.createElement("span"); sp.className = "entry-date-tag";
+      const yrText = isYearlyReminder(r) ? " • Yearly" : "";
+      sp.textContent = r.tag + " • " + r.date + yrText;
+
+      const actions = document.createElement("div"); actions.className = "rem-card-actions";
+      const editBtn = document.createElement("button"); editBtn.type = "button"; editBtn.className = "icon-3d-mini edit"; editBtn.title = "Edit";
+      editBtn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>';
+      editBtn.style.width = "auto"; editBtn.style.padding = "0 8px"; editBtn.style.gap = "4px"; editBtn.insertAdjacentHTML("beforeend", "<span style=\"font-size:0.7rem;font-weight:700;color:#fff;\">Edit</span>");
+      editBtn.addEventListener("click", function () { openReminderManageModal(r, true); });
+
+      const delBtn = document.createElement("button"); delBtn.type = "button"; delBtn.className = "icon-3d-mini del"; delBtn.title = "Delete";
+      delBtn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>';
+      delBtn.addEventListener("click", function () { openReminderManageModal(r, false); });
+
+      const waMiniBtn = document.createElement("button"); waMiniBtn.type = "button"; waMiniBtn.className = "icon-3d-mini wa"; waMiniBtn.title = "Send Wish Card on WhatsApp";
+      waMiniBtn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.816 9.816 0 0 0 12.04 2z"/></svg>';
+      waMiniBtn.addEventListener("click", function () { openWishCardModal(r, getOccurrenceForYear(r.date, parseDateLocal(currentDate), isYearlyReminder(r), typeof r.daysBefore === "number" ? r.daysBefore : 2)); });
+      actions.appendChild(waMiniBtn); actions.appendChild(editBtn); actions.appendChild(delBtn);
+      head.appendChild(sp); head.appendChild(actions);
+
+      const title = document.createElement("div"); title.className = "entry-text-preview"; title.textContent = r.title;
+      title.style.cursor = "pointer";
+      title.addEventListener("click", function () { openReminderDetailPopup(r); });
+      card.appendChild(head); card.appendChild(title); remindersContainer.appendChild(card);
+    });
+  }
+  addTagBtn.addEventListener("click", function () { const name = newTagInput.value.trim(); if (!name) return; if (!tags.includes(name)) { tags.push(name); saveJSON(TAGS_KEY, tags); } activeTagFilter = name; newTagInput.value = ""; renderTagsAndReminders(); });
+  addRemBtn.addEventListener("click", function () {
+    const title = remTitleInput.value.trim();
+    const date = remDateInput.value || getTodayStr();
+    const tag = remTagSelect.value || "Birthday";
+    const daysBeforeVal = Math.max(0, Math.min(365, parseInt(remDaysBefore.value || "2", 10)));
+    const modeVal = remDisplayMode.value || "bell";
+    const repeatYearlyVal = remRepeatYearly ? remRepeatYearly.checked : (tag === "Birthday" || tag === "Anniversary");
+    if (!title) return;
+    const phoneVal = remPhoneInput ? remPhoneInput.value.trim() : "";
+    reminders.unshift({ id: Date.now(), tag: tag, date: date, title: title, phone: phoneVal, daysBefore: daysBeforeVal, displayMode: modeVal, repeatYearly: repeatYearlyVal });
+    saveJSON(REM_KEY, reminders);
+    remTitleInput.value = "";
+    if (remPhoneInput) remPhoneInput.value = "";
+    remAddBox.classList.remove("open");
+    updateReminderHeaderIndicator(currentDate);
+    renderTagsAndReminders();
+  });
+
+  const themeSwatchesEl = document.getElementById("themeSwatches");
+  const pageColorPicker = document.getElementById("pageColorPicker");
+  const accentColorPicker = document.getElementById("accentColorPicker");
+  const applyPageColorBtn = document.getElementById("applyPageColorBtn");
+  const SOFT_THEMES = [
+    { id: "glass", label: "Glass", dot: "linear-gradient(135deg,#ffd6e7,#b8ddff,#c7f2e4)", cls: "theme-glass" },
+    { id: "classic", label: "Paper", dot: "#fffdf8", cls: "" },
+    { id: "rose", label: "Rose", dot: "#f7d6e0", cls: "theme-rose" },
+    { id: "sky", label: "Sky", dot: "#cfe4f7", cls: "theme-sky" },
+    { id: "mint", label: "Mint", dot: "#cdebe0", cls: "theme-mint" },
+    { id: "lavender", label: "Lavender", dot: "#e0d6f7", cls: "theme-lavender" },
+    { id: "peach", label: "Peach", dot: "#f8dac5", cls: "theme-peach" },
+    { id: "sand", label: "Sand", dot: "#e8e1cf", cls: "theme-sand" }
+  ];
+  let themeCfg = loadJSON(THEME_CFG_KEY, { preset: "glass", customPaper: "", customAccent: "" });
+  function applyThemeForCurrentPage() {
+    const entry = pages[currentDate]; const pageTheme = (entry && entry.theme) || themeCfg;
+    document.body.classList.remove("theme-glass", "theme-rose", "theme-sky", "theme-mint", "theme-lavender", "theme-peach", "theme-sand");
+    document.body.style.removeProperty("--paper"); document.body.style.removeProperty("--desk"); document.body.style.removeProperty("--accent");
+    const found = SOFT_THEMES.find(function (t) { return t.id === (pageTheme.preset || "classic"); });
+    if (found && found.cls) document.body.classList.add(found.cls);
+    if (pageTheme.customPaper) { document.body.style.setProperty("--paper", pageTheme.customPaper); document.body.style.setProperty("--desk", pageTheme.customPaper); }
+    if (pageTheme.customAccent) { document.body.style.setProperty("--accent", pageTheme.customAccent); }
+    renderThemeSwatches(pageTheme);
+  }
+  function renderThemeSwatches(activeCfg) {
+    if (!themeSwatchesEl) return; themeSwatchesEl.innerHTML = "";
+    SOFT_THEMES.forEach(function (t) {
+      const btn = document.createElement("button"); btn.type = "button"; btn.className = "swatch-btn" + (activeCfg.preset === t.id && !activeCfg.customPaper ? " active" : "");
+      const dot = document.createElement("span"); dot.className = "swatch-dot"; dot.style.background = t.dot; btn.appendChild(dot); btn.appendChild(document.createTextNode(t.label));
+      btn.addEventListener("click", function () { const nextCfg = { preset: t.id, customPaper: "", customAccent: "" }; themeCfg = nextCfg; saveJSON(THEME_CFG_KEY, themeCfg); const entry = ensurePageObj(currentDate); entry.theme = nextCfg; saveJSON(STORAGE_KEY, pages); applyThemeForCurrentPage(); statusText.textContent = t.label + " applied"; });
+      themeSwatchesEl.appendChild(btn);
+    });
+  }
+  if (applyPageColorBtn) applyPageColorBtn.addEventListener("click", function () { const nextCfg = { preset: "custom", customPaper: pageColorPicker.value, customAccent: accentColorPicker.value }; themeCfg = nextCfg; saveJSON(THEME_CFG_KEY, themeCfg); const entry = ensurePageObj(currentDate); entry.theme = nextCfg; saveJSON(STORAGE_KEY, pages); applyThemeForCurrentPage(); statusText.textContent = "Custom page color applied"; });
+  themeBtn.addEventListener("click", function (e) { e.stopImmediatePropagation(); openSubPanel(panelTheme, false); renderThemeSwatches((pages[currentDate] && pages[currentDate].theme) || themeCfg); }, true);
+
+  function updateBackupFooter() { backupInfo.textContent = "Backup: " + (backupMeta.lastBackupDate || "—"); }
+  autoBackupCheck.addEventListener("change", function () { backupMeta.autoDaily = autoBackupCheck.checked; saveJSON(BACKUP_META_KEY, backupMeta); });
+  manualBackupBtn.addEventListener("click", function () { const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), pages: pages, reminders: reminders, tags: tags }, null, 2)], { type: "application/json" }); downloadDataUrl(URL.createObjectURL(blob), "diary-2027-" + getTodayStr() + ".json"); backupMeta.lastBackupDate = getTodayStr(); saveJSON(BACKUP_META_KEY, backupMeta); updateBackupFooter(); statusText.textContent = "Backup saved"; });
+  restoreBtn.addEventListener("click", function () { restoreFileInput.click(); });
+  restoreFileInput.addEventListener("change", function () { const file = restoreFileInput.files && restoreFileInput.files[0]; if (!file) return; const reader = new FileReader(); reader.onload = function () { try { const data = JSON.parse(String(reader.result || "{}")); askYesNo("Restore Backup?", "Replace current data?", function () { if (data.pages) { pages = data.pages; saveJSON(STORAGE_KEY, pages); } if (data.reminders) { reminders = data.reminders; saveJSON(REM_KEY, reminders); } if (data.tags) { tags = data.tags; saveJSON(TAGS_KEY, tags); } loadPageForDate(currentDate); statusText.textContent = "Restored"; }); } catch (e) { statusText.textContent = "Invalid JSON"; } }; reader.readAsText(file); restoreFileInput.value = ""; });
+
+  const driveConfigBtn = document.getElementById("driveConfigBtn");
+  const driveFolderIdInput = document.getElementById("driveFolderIdInput");
+  const driveWebhookInput = document.getElementById("driveWebhookInput");
+  const saveDriveConfigBtn = document.getElementById("saveDriveConfigBtn");
+  let driveCfg = loadJSON(DRIVE_CFG_KEY, { folderId: "", webhookUrl: "" });
+  if (driveFolderIdInput) driveFolderIdInput.value = driveCfg.folderId || "";
+  if (driveWebhookInput) driveWebhookInput.value = driveCfg.webhookUrl || "";
+  if (driveConfigBtn && panelDrive) driveConfigBtn.addEventListener("click", function () { openSubPanel(panelDrive, false); });
+  if (saveDriveConfigBtn) saveDriveConfigBtn.addEventListener("click", function () { driveCfg = { folderId: driveFolderIdInput.value.trim(), webhookUrl: driveWebhookInput.value.trim() }; saveJSON(DRIVE_CFG_KEY, driveCfg); statusText.textContent = "Drive settings saved"; });
+  driveSyncBtn.addEventListener("click", async function () { if (!driveCfg.webhookUrl) { manualBackupBtn.click(); statusText.textContent = "Set Drive URL in Setup"; return; } try { statusText.textContent = "Uploading to Drive..."; const res = await fetch(driveCfg.webhookUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ exportedAt: new Date().toISOString(), driveFolderId: driveCfg.folderId || "", pages: pages, reminders: reminders, tags: tags }) }); statusText.textContent = res.ok ? "Uploaded to Drive" : "Drive upload failed"; } catch (e) { statusText.textContent = "Upload error — JSON saved"; manualBackupBtn.click(); } });
+
+  voiceTypeBtn.addEventListener("click", function () { if (!SpeechRecognition) { diaryEditor.focus(); return; } if (isListening && recognition) { recognition.stop(); return; } try { recognition = new SpeechRecognition(); recognition.lang = "ml-IN"; recognition.continuous = true; recognition.onstart = function () { isListening = true; voiceTypeBtn.classList.add("active-state"); statusText.textContent = "Listening..."; }; recognition.onresult = function (event) { let txt = ""; for (let i = event.resultIndex; i < event.results.length; i++) { if (event.results[i].isFinal) txt += event.results[i][0].transcript + "\n"; } if (txt) { diaryEditor.value += (diaryEditor.value && !diaryEditor.value.endsWith("\n") ? "\n" : "") + txt; autoGrowEditor(); saveCurrentPage(); } }; recognition.onend = function () { isListening = false; voiceTypeBtn.classList.remove("active-state"); statusText.textContent = "Ready"; }; recognition.start(); } catch (e) { statusText.textContent = "Voice unavailable"; } });
+  recordAudioBtn.addEventListener("click", async function () { if (mediaRecorder && mediaRecorder.state === "recording") { mediaRecorder.stop(); return; } if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { statusText.textContent = "Needs HTTPS"; return; } try { const stream = await navigator.mediaDevices.getUserMedia({ audio: true }); audioChunks = []; mediaRecorder = new MediaRecorder(stream); recordStart = Date.now(); mediaRecorder.ondataavailable = function (e) { if (e.data.size > 0) audioChunks.push(e.data); }; mediaRecorder.onstop = function () { const sec = Math.max(1, Math.round((Date.now() - recordStart) / 1000)); const duration = Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0"); const blob = new Blob(audioChunks, { type: "audio/webm" }); const reader = new FileReader(); reader.onloadend = function () { const entry = ensurePageObj(currentDate); entry.voices.push({ dataUrl: reader.result, duration: duration, time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) }); saveJSON(STORAGE_KEY, pages); renderVoices(entry.voices); }; reader.readAsDataURL(blob); stream.getTracks().forEach(function (t) { t.stop(); }); recordAudioBtn.classList.remove("recording"); statusText.textContent = "Audio saved"; }; mediaRecorder.start(); recordAudioBtn.classList.add("recording"); statusText.textContent = "Recording..."; } catch (e) { statusText.textContent = "Mic denied"; } });
+  function renderVoices(voices) { pageVoicesEl.innerHTML = ""; voices.forEach(function (v, idx) { const wrap = document.createElement("div"); wrap.className = "voice-chip"; const head = document.createElement("div"); head.className = "voice-chip-head"; const meta = document.createElement("span"); meta.textContent = "Audio • " + v.duration + " • " + v.time; const rm = document.createElement("button"); rm.type = "button"; rm.className = "del-btn"; rm.textContent = "Remove"; rm.addEventListener("click", function () { askYesNo("Remove Audio?", "Remove this voice note?", function () { voices.splice(idx, 1); saveJSON(STORAGE_KEY, pages); renderVoices(voices); }); }); head.appendChild(meta); head.appendChild(rm); const audio = document.createElement("audio"); audio.controls = true; audio.src = v.dataUrl; wrap.appendChild(head); wrap.appendChild(audio); pageVoicesEl.appendChild(wrap); }); }
+
+  function shiftDate(dateStr, deltaDays) { const dt = parseDateLocal(dateStr); dt.setDate(dt.getDate() + deltaDays); return dt.getFullYear() + "-" + String(dt.getMonth() + 1).padStart(2, "0") + "-" + String(dt.getDate()).padStart(2, "0"); }
+  const flipLeftZone = document.getElementById("flipLeftZone"), flipRightZone = document.getElementById("flipRightZone");
+  if (flipLeftZone) flipLeftZone.addEventListener("click", function () { flipToDate(-1, false); });
+  if (flipRightZone) flipRightZone.addEventListener("click", function () { flipToDate(1, false); });
+  const badgeFlipLeaf = document.getElementById("badgeFlipLeaf"), leafDay = document.getElementById("leafDay"), leafMonthShort = document.getElementById("leafMonthShort");
+  function playPageFlipSound() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      if (!audioCtx) audioCtx = new AC(); if (audioCtx.state === "suspended") audioCtx.resume();
+      const dur = 0.18, sr = audioCtx.sampleRate, buf = audioCtx.createBuffer(1, Math.floor(sr * dur), sr), ch = buf.getChannelData(0);
+      for (let i = 0; i < ch.length; i++) { const t = i / ch.length; ch[i] = (Math.random() * 2 - 1) * Math.sin(t * Math.PI) * (1 - t * 0.35) * 0.24; }
+      const srcNode = audioCtx.createBufferSource(); srcNode.buffer = buf;
+      const bp = audioCtx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.setValueAtTime(1350, audioCtx.currentTime); bp.frequency.exponentialRampToValueAtTime(3400, audioCtx.currentTime + dur * 0.78); bp.Q.value = 1.3;
+      const g = audioCtx.createGain(); g.gain.setValueAtTime(0.005, audioCtx.currentTime); g.gain.linearRampToValueAtTime(0.22, audioCtx.currentTime + 0.03); g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      srcNode.connect(bp); bp.connect(g); g.connect(audioCtx.destination); srcNode.start();
+    } catch (e) {}
+  }
+  function flipToDate(deltaDays, vertical) {
+    if (isFlipping) return; isFlipping = true; saveCurrentPage(); playPageFlipSound();
+    const isNext = deltaDays > 0, nextDateStr = shiftDate(currentDate, deltaDays);
+    const currInfo = getDateParts(currentDate), nextInfo = getDateParts(nextDateStr);
+    if (badgeFlipLeaf && leafDay && leafMonthShort) {
+      leafDay.textContent = isNext ? currInfo.day : nextInfo.day; leafMonthShort.textContent = isNext ? currInfo.monthShort : nextInfo.monthShort;
+      badgeFlipLeaf.classList.remove("active", "peel-up", "drop-down"); void badgeFlipLeaf.offsetWidth;
+      badgeFlipLeaf.classList.add("active", isNext ? "peel-up" : "drop-down");
+    }
+    loadPageForDate(nextDateStr);
+    if (vertical) window.scrollTo({ top: 0, behavior: "instant" });
+    setTimeout(function () { if (badgeFlipLeaf) badgeFlipLeaf.classList.remove("active", "peel-up", "drop-down"); isFlipping = false; }, 440);
+  }
+  let dragStartX = 0, dragStartY = 0, dragTracking = false;
+  function onDragStart(clientX, clientY, target) { if (isFlipping || toolsDrawer.classList.contains("open") || pngPreviewModal.classList.contains("open") || confirmModal.classList.contains("open") || (remDetailPopup && remDetailPopup.classList.contains("open")) || (remActionModal && remActionModal.classList.contains("open"))) return; if (target && target.closest(".photo-sticker, .tools-drawer, .modal-backdrop, button, input, select")) return; dragStartX = clientX; dragStartY = clientY; dragTracking = true; }
+  function onDragEnd(clientX, clientY) { if (!dragTracking) return; dragTracking = false; const dx = clientX - dragStartX, dy = clientY - dragStartY; if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy)) flipToDate(dx < 0 ? 1 : -1, false); }
+  diarySheet.addEventListener("touchstart", function (e) { if (!e.touches || !e.touches.length) return; onDragStart(e.touches[0].clientX, e.touches[0].clientY, e.target); }, { passive: true });
+  diarySheet.addEventListener("touchend", function (e) { if (!e.changedTouches || !e.changedTouches.length) return; onDragEnd(e.changedTouches[0].clientX, e.changedTouches[0].clientY); }, { passive: true });
+  diarySheet.addEventListener("pointerdown", function (e) { if (e.pointerType === "touch") return; onDragStart(e.clientX, e.clientY, e.target); });
+  diarySheet.addEventListener("pointerup", function (e) { if (e.pointerType === "touch") return; onDragEnd(e.clientX, e.clientY); });
+  window.addEventListener("wheel", function (e) { if (toolsDrawer.classList.contains("open") || pngPreviewModal.classList.contains("open") || confirmModal.classList.contains("open")) return; if (Math.abs(e.deltaY) < 40) return; const atTop = window.scrollY <= 2, atBottom = window.innerHeight + window.scrollY >= document.body.offsetHeight - 6; if (e.deltaY > 0 && atBottom) flipToDate(1, true); else if (e.deltaY < 0 && atTop) flipToDate(-1, true); }, { passive: true });
+
+  function openPngPreview(dataUrl, filename) { lastExportedDataUrl = dataUrl; lastExportedFilename = filename; if (pngPreviewImg && pngPreviewModal) { pngPreviewImg.src = dataUrl; pngPreviewModal.classList.add("open"); } }
+  if (pngCloseBtn) pngCloseBtn.addEventListener("click", function () { pngPreviewModal.classList.remove("open"); });
+  if (pngShareBtn) pngShareBtn.addEventListener("click", async function () { if (!lastExportedDataUrl) return; try { const res = await fetch(lastExportedDataUrl); const blob = await res.blob(); const file = new File([blob], lastExportedFilename, { type: "image/png" }); if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: lastExportedFilename }); return; } } catch (e) {} downloadDataUrl(lastExportedDataUrl, lastExportedFilename); statusText.textContent = "If blocked, long-press image or open in Chrome"; });
+
+  loadPageForDate(currentDate);
+  updateBackupFooter();
+})();
