@@ -1001,7 +1001,16 @@
       if (ds === todayStr) btn.classList.add("today-ring");
       if (ds === currentDate) btn.classList.add("selected");
       btn.textContent = String(d);
-      btn.addEventListener("click", function () { loadPageForDate(ds); renderCalendar(); });
+      btn.addEventListener("click", function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        loadPageForDate(ds);
+        panelCalendar.classList.remove("open");
+        toolsDrawer.classList.remove("open", "calendar-focus", "reminders-focus");
+        yearBtn.classList.remove("active");
+        yearBtn.setAttribute("aria-expanded", "false");
+        statusText.textContent = "Opened " + ds;
+      });
       calGrid.appendChild(btn);
     }
     renderCalendarPhotoCard(currentDate);
