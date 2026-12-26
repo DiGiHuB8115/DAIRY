@@ -59,6 +59,7 @@
   const remDaysBefore = document.getElementById("remDaysBefore");
   const remDisplayMode = document.getElementById("remDisplayMode");
   const remRepeatYearly = document.getElementById("remRepeatYearly");
+  const remNotifyBar = document.getElementById("remNotifyBar");
   const remTitleInput = document.getElementById("remTitleInput");
   const remPhoneInput = document.getElementById("remPhoneInput");
   const remWaBtn = document.getElementById("remWaBtn");
@@ -70,6 +71,7 @@
   const calGrid = document.getElementById("calGrid");
   const calPhotoCard = document.getElementById("calPhotoCard");
   const calExportPngBtn = document.getElementById("calExportPngBtn");
+  const calOkBtn = document.getElementById("calOkBtn");
   const calExportPdfBtn = document.getElementById("calExportPdfBtn");
   const confirmModal = document.getElementById("confirmModal");
   const confirmTitle = document.getElementById("confirmTitle");
@@ -107,6 +109,7 @@
   const remEditDaysBefore = document.getElementById("remEditDaysBefore");
   const remEditMode = document.getElementById("remEditMode");
   const remEditYearly = document.getElementById("remEditYearly");
+  const remEditNotifyBar = document.getElementById("remEditNotifyBar");
   const remActionButtons = document.getElementById("remActionButtons");
   const remEditSaveRow = document.getElementById("remEditSaveRow");
   const remEditOpenBtn = document.getElementById("remEditOpenBtn");
@@ -443,6 +446,7 @@
     remEditDaysBefore.value = String(typeof rem.daysBefore === "number" ? rem.daysBefore : 2);
     remEditMode.value = rem.displayMode || "bell";
     remEditYearly.checked = isYearlyReminder(rem);
+    if (remEditNotifyBar) remEditNotifyBar.checked = !!rem.notifyBar;
     remActionButtons.style.display = "none";
     remEditSaveRow.style.display = "flex";
     remEditForm.style.display = "flex";
@@ -467,12 +471,14 @@
       date: remEditDate.value || reminders[idx].date,
       daysBefore: Math.max(0, Math.min(365, parseInt(remEditDaysBefore.value || "0", 10))),
       displayMode: remEditMode.value || "bell",
-      repeatYearly: !!remEditYearly.checked
+      repeatYearly: !!remEditYearly.checked,
+      notifyBar: remEditNotifyBar ? !!remEditNotifyBar.checked : !!reminders[idx].notifyBar
     });
     saveJSON(REM_KEY, reminders);
     remActionModal.classList.remove("open"); remActionTargetId = null;
     updateReminderHeaderIndicator(currentDate);
     if (panelReminders && panelReminders.classList.contains("open")) renderTagsAndReminders();
+    if (remEditNotifyBar && remEditNotifyBar.checked) { requestNotificationPermissionIfNeeded(); setTimeout(triggerMobileReminderNotifications, 400); }
     statusText.textContent = "Reminder updated";
   });
   if (remDeleteConfirmBtn) remDeleteConfirmBtn.addEventListener("click", function () {
@@ -1014,6 +1020,65 @@
       '<div style="font-size:0.86rem;white-space:pre-wrap;">' + ((entry.text || "").trim() || "No details") + '</div>' +
       (dayRems.length ? '<div style="font-size:0.78rem;color:var(--gold);font-weight:600;">' + dayRems.map(function (r) { return r.tag + ": " + r.title; }).join(" • ") + '</div>' : '');
   }
+  if (calOkBtn) {
+    calOkBtn.addEventListener("click", function () {
+      // Mobile Notification Bar helper (Web Notification API + Service Worker)
+  const NOTIFIED_KEY = "diary_2027_notified_v18";
+  function requestNotificationPermissionIfNeeded() {
+    try {
+      if ("Notification" in window && Notification.permission === "default") {
+        Notification.requestPermission().catch(function () {});
+      }
+    } catch (e) {}
+  }
+  function triggerMobileReminderNotifications() {
+    if (!("Notification" in window) || Notification.permission !== "granted") return;
+    const todayStr = getTodayStr();
+    const todayDt = parseDateLocal(todayStr);
+    const notifiedMap = loadJSON(NOTIFIED_KEY, {});
+    reminders.forEach(function (r) {
+      if (!r || !r.date || !r.notifyBar) return;
+      const yearly = isYearlyReminder(r);
+      const daysBefore = typeof r.daysBefore === "number" ? r.daysBefore : 2;
+      const occDt = getOccurrenceForYear(r.date, todayDt, yearly, daysBefore);
+      const diffDays = Math.round((occDt - todayDt) / 86400000);
+      if (diffDays === 0 || (diffDays > 0 && diffDays <= daysBefore)) {
+        const key = String(r.id) + "_" + todayStr;
+        if (notifiedMap[key]) return;
+        const bodyText = diffDays === 0
+          ? ("Today is " + r.tag + ": " + r.title)
+          : (r.tag + ": " + r.title + " (" + diffDays + " day" + (diffDays === 1 ? "" : "s") + " left)");
+        const opts = {
+          body: bodyText,
+          icon: "./icon-192.png",
+          badge: "./icon-192.png",
+          tag: "diary-rem-" + r.id
+        };
+        if (navigator.serviceWorker && navigator.serviceWorker.ready) {
+          navigator.serviceWorker.ready.then(function (reg) {
+            if (reg.showNotification) reg.showNotification("Digital Diary Reminder", opts);
+            else new Notification("Digital Diary Reminder", opts);
+          }).catch(function () {
+            try { new Notification("Digital Diary Reminder", opts); } catch (e) {}
+          });
+        } else {
+          try { new Notification("Digital Diary Reminder", opts); } catch (e) {}
+        }
+        notifiedMap[key] = true;
+      }
+    });
+    saveJSON(NOTIFIED_KEY, notifiedMap);
+  }
+
+  loadPageForDate(currentDate);
+  triggerMobileReminderNotifications();
+      panelCalendar.classList.remove("open");
+      toolsDrawer.classList.remove("open", "calendar-focus", "reminders-focus");
+      yearBtn.classList.remove("active");
+      yearBtn.setAttribute("aria-expanded", "false");
+      statusText.textContent = "Opened " + currentDate;
+    });
+  }
   calExportPngBtn.addEventListener("click", exportPageAsPng);
   calExportPdfBtn.addEventListener("click", downloadPageAsPdf);
 
@@ -1100,9 +1165,11 @@
     const daysBeforeVal = Math.max(0, Math.min(365, parseInt(remDaysBefore.value || "2", 10)));
     const modeVal = remDisplayMode.value || "bell";
     const repeatYearlyVal = remRepeatYearly ? remRepeatYearly.checked : (tag === "Birthday" || tag === "Anniversary");
+    const notifyBarVal = remNotifyBar ? !!remNotifyBar.checked : false;
     if (!title) return;
     const phoneVal = remPhoneInput ? remPhoneInput.value.trim() : "";
-    reminders.unshift({ id: Date.now(), tag: tag, date: date, title: title, phone: phoneVal, daysBefore: daysBeforeVal, displayMode: modeVal, repeatYearly: repeatYearlyVal });
+    reminders.unshift({ id: Date.now(), tag: tag, date: date, title: title, phone: phoneVal, daysBefore: daysBeforeVal, displayMode: modeVal, repeatYearly: repeatYearlyVal, notifyBar: notifyBarVal });
+    if (notifyBarVal) { requestNotificationPermissionIfNeeded(); setTimeout(triggerMobileReminderNotifications, 400); }
     saveJSON(REM_KEY, reminders);
     remTitleInput.value = "";
     if (remPhoneInput) remPhoneInput.value = "";
@@ -1212,6 +1279,55 @@
   if (pngCloseBtn) pngCloseBtn.addEventListener("click", function () { pngPreviewModal.classList.remove("open"); });
   if (pngShareBtn) pngShareBtn.addEventListener("click", async function () { if (!lastExportedDataUrl) return; try { const res = await fetch(lastExportedDataUrl); const blob = await res.blob(); const file = new File([blob], lastExportedFilename, { type: "image/png" }); if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: lastExportedFilename }); return; } } catch (e) {} downloadDataUrl(lastExportedDataUrl, lastExportedFilename); statusText.textContent = "If blocked, long-press image or open in Chrome"; });
 
+  // Mobile Notification Bar helper (Web Notification API + Service Worker)
+  const NOTIFIED_KEY = "diary_2027_notified_v18";
+  function requestNotificationPermissionIfNeeded() {
+    try {
+      if ("Notification" in window && Notification.permission === "default") {
+        Notification.requestPermission().catch(function () {});
+      }
+    } catch (e) {}
+  }
+  function triggerMobileReminderNotifications() {
+    if (!("Notification" in window) || Notification.permission !== "granted") return;
+    const todayStr = getTodayStr();
+    const todayDt = parseDateLocal(todayStr);
+    const notifiedMap = loadJSON(NOTIFIED_KEY, {});
+    reminders.forEach(function (r) {
+      if (!r || !r.date || !r.notifyBar) return;
+      const yearly = isYearlyReminder(r);
+      const daysBefore = typeof r.daysBefore === "number" ? r.daysBefore : 2;
+      const occDt = getOccurrenceForYear(r.date, todayDt, yearly, daysBefore);
+      const diffDays = Math.round((occDt - todayDt) / 86400000);
+      if (diffDays === 0 || (diffDays > 0 && diffDays <= daysBefore)) {
+        const key = String(r.id) + "_" + todayStr;
+        if (notifiedMap[key]) return;
+        const bodyText = diffDays === 0
+          ? ("Today is " + r.tag + ": " + r.title)
+          : (r.tag + ": " + r.title + " (" + diffDays + " day" + (diffDays === 1 ? "" : "s") + " left)");
+        const opts = {
+          body: bodyText,
+          icon: "./icon-192.png",
+          badge: "./icon-192.png",
+          tag: "diary-rem-" + r.id
+        };
+        if (navigator.serviceWorker && navigator.serviceWorker.ready) {
+          navigator.serviceWorker.ready.then(function (reg) {
+            if (reg.showNotification) reg.showNotification("Digital Diary Reminder", opts);
+            else new Notification("Digital Diary Reminder", opts);
+          }).catch(function () {
+            try { new Notification("Digital Diary Reminder", opts); } catch (e) {}
+          });
+        } else {
+          try { new Notification("Digital Diary Reminder", opts); } catch (e) {}
+        }
+        notifiedMap[key] = true;
+      }
+    });
+    saveJSON(NOTIFIED_KEY, notifiedMap);
+  }
+
   loadPageForDate(currentDate);
+  triggerMobileReminderNotifications();
   updateBackupFooter();
 })();
