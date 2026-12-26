@@ -12,6 +12,7 @@
   const DEFAULT_TAGS = ["Birthday", "Wedding", "Anniversary", "Meeting"];
 
   const diarySheet = document.getElementById("diarySheet");
+  const dateBadgeBtn = document.getElementById("dateBadgeBtn");
   const yearBtn = document.getElementById("yearBtn");
   const yearText = document.getElementById("yearText");
   const toolsDrawer = document.getElementById("toolsDrawer");
@@ -32,6 +33,7 @@
   const imageFileInput = document.getElementById("imageFileInput");
   const exportPngBtn = document.getElementById("exportPngBtn");
   const exportPdfBtn = document.getElementById("exportPdfBtn");
+  const printBtn = document.getElementById("printBtn");
   const btnAllEntries = document.getElementById("btnAllEntries");
   const btnReminders = document.getElementById("btnReminders");
   const btnCalendar = document.getElementById("btnCalendar");
@@ -171,7 +173,6 @@
     return occ;
   }
 
-
   let lastWishDataUrl = "";
   let lastWishFilename = "wish-card.png";
   let lastWishPhone = "";
@@ -191,7 +192,6 @@
     c.width = W; c.height = H;
     const ctx = c.getContext("2d");
 
-    // Rich dark-emerald & royal-gold festive gradient background
     const bg = ctx.createLinearGradient(0, 0, W, H);
     bg.addColorStop(0, "#0f2922");
     bg.addColorStop(0.5, "#194a3b");
@@ -199,7 +199,6 @@
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
-    // Subtle radial glow behind cake
     const glow = ctx.createRadialGradient(W/2, 540, 30, W/2, 540, 380);
     glow.addColorStop(0, "rgba(253, 224, 71, 0.30)");
     glow.addColorStop(0.5, "rgba(212, 171, 99, 0.12)");
@@ -207,7 +206,6 @@
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, W, H);
 
-    // Decorative gold double border
     ctx.strokeStyle = "rgba(212, 171, 99, 0.85)";
     ctx.lineWidth = 6;
     ctx.strokeRect(36, 36, W - 72, H - 72);
@@ -215,7 +213,6 @@
     ctx.lineWidth = 2;
     ctx.strokeRect(50, 50, W - 100, H - 100);
 
-    // Confetti dots & streamers
     const colors = ["#fde047", "#f59e0b", "#ec4899", "#34d399", "#60a5fa", "#ffffff"];
     for (let i = 0; i < 65; i++) {
       ctx.fillStyle = colors[i % colors.length];
@@ -228,7 +225,6 @@
     }
     ctx.globalAlpha = 1;
 
-    // 3D Balloons (left & right)
     function drawBalloon(bx, by, br, col1, col2) {
       ctx.save();
       ctx.beginPath();
@@ -252,8 +248,6 @@
     drawBalloon(210, 290, 38, "#6ee7b7", "#059669");
     drawBalloon(690, 285, 38, "#93c5fd", "#2563eb");
 
-    // 3D Layered Cake Illustration
-    // Plate shadow & plate
     ctx.fillStyle = "rgba(0,0,0,0.35)";
     ctx.beginPath(); ctx.ellipse(W/2, 668, 225, 34, 0, 0, Math.PI*2); ctx.fill();
     const plateGrad = ctx.createLinearGradient(W/2 - 210, 640, W/2 + 210, 670);
@@ -261,19 +255,16 @@
     ctx.fillStyle = plateGrad;
     ctx.beginPath(); ctx.ellipse(W/2, 650, 210, 28, 0, 0, Math.PI*2); ctx.fill();
 
-    // Bottom cake tier (3D chocolate/gold)
     const tier1 = ctx.createLinearGradient(W/2 - 150, 530, W/2 + 150, 645);
     tier1.addColorStop(0, "#7c2d12"); tier1.addColorStop(0.45, "#b45309"); tier1.addColorStop(1, "#451a03");
     ctx.fillStyle = tier1;
     ctx.beginPath(); ctx.roundRect(W/2 - 155, 535, 310, 110, 22); ctx.fill();
-    // Icing drip bottom tier
     ctx.fillStyle = "#fffbeb";
     ctx.beginPath(); ctx.roundRect(W/2 - 158, 525, 316, 36, 18); ctx.fill();
     for (let dx = -125; dx <= 125; dx += 50) {
       ctx.beginPath(); ctx.arc(W/2 + dx, 560, 16, 0, Math.PI); ctx.fill();
     }
 
-    // Top cake tier
     const tier2 = ctx.createLinearGradient(W/2 - 105, 430, W/2 + 105, 535);
     tier2.addColorStop(0, "#9d174d"); tier2.addColorStop(0.5, "#ec4899"); tier2.addColorStop(1, "#831843");
     ctx.fillStyle = tier2;
@@ -284,14 +275,12 @@
       ctx.beginPath(); ctx.arc(W/2 + dx, 458, 12, 0, Math.PI); ctx.fill();
     }
 
-    // 3 Glowing Candles
     [-46, 0, 46].forEach(function (ox) {
       const cx = W/2 + ox;
       ctx.fillStyle = "#fde047";
       ctx.fillRect(cx - 8, 368, 16, 62);
       ctx.fillStyle = "#f59e0b";
       ctx.fillRect(cx - 2, 368, 4, 62);
-      // Flame
       const fGrad = ctx.createRadialGradient(cx, 352, 2, cx, 352, 22);
       fGrad.addColorStop(0, "#ffffff");
       fGrad.addColorStop(0.35, "#fde047");
@@ -303,7 +292,6 @@
       ctx.beginPath(); ctx.ellipse(cx, 352, 6, 13, 0, 0, Math.PI*2); ctx.fill();
     });
 
-    // Header text
     const isBday = rem.tag === "Birthday";
     const isAnniv = rem.tag === "Anniversary";
     const heading = isBday ? "HAPPY BIRTHDAY" : (isAnniv ? "HAPPY ANNIVERSARY" : rem.tag.toUpperCase());
@@ -314,13 +302,11 @@
     ctx.shadowBlur = 14;
     ctx.fillText(heading, W/2, 165);
 
-    // Person / Event Name
     ctx.fillStyle = "#ffffff";
     ctx.font = "700 66px Georgia, serif";
     ctx.fillText(rem.title, W/2, 255);
     ctx.shadowBlur = 0;
 
-    // Date pill
     const dateStr = occDt ? formatShortDate(occDt) : rem.date;
     ctx.fillStyle = "rgba(212, 171, 99, 0.28)";
     ctx.beginPath(); ctx.roundRect(W/2 - 140, 282, 280, 44, 22); ctx.fill();
@@ -331,7 +317,6 @@
     ctx.font = "700 22px sans-serif";
     ctx.fillText(dateStr, W/2, 312);
 
-    // Wish Message
     ctx.fillStyle = "#fef9c3";
     ctx.font = "600 28px sans-serif";
     const line1 = isBday
@@ -343,7 +328,6 @@
     ctx.fillText(line1, W/2, 775);
     ctx.fillText(line2, W/2, 818);
 
-    // Malayalam line
     ctx.fillStyle = "#a7f3d0";
     ctx.font = "600 28px sans-serif";
     const mlLine = isBday
@@ -351,7 +335,6 @@
       : (isAnniv ? "സ്നേഹവും സന്തോഷവും നിറഞ്ഞ വാർഷികാശംസകൾ!" : "എല്ലാവിധ ആശംസകളും!");
     ctx.fillText(mlLine, W/2, 895);
 
-    // Footer brand
     ctx.fillStyle = "rgba(255,255,255,0.55)";
     ctx.font = "600 18px sans-serif";
     ctx.fillText("Digital Diary 2027", W/2, 995);
@@ -382,7 +365,6 @@
   });
   if (wishSendWaBtn) wishSendWaBtn.addEventListener("click", async function () {
     if (!lastWishDataUrl) return;
-    // Try native Web Share API with PNG image file (works great on mobile Android/iOS Chrome)
     try {
       const res = await fetch(lastWishDataUrl);
       const blob = await res.blob();
@@ -392,7 +374,6 @@
         return;
       }
     } catch (e) {}
-    // Fallback: download PNG and open direct WhatsApp link to the phone number
     downloadDataUrl(lastWishDataUrl, lastWishFilename);
     const waUrl = lastWishPhone
       ? ("https://wa.me/" + lastWishPhone + "?text=" + encodeURIComponent(lastWishMessage))
@@ -564,6 +545,25 @@
     yearBtn.classList.toggle("active", isOpen);
     yearBtn.setAttribute("aria-expanded", String(isOpen));
   });
+
+  // Tap green calendar date badge -> open full calendar panel showing saved dates
+  if (dateBadgeBtn) {
+    dateBadgeBtn.addEventListener("click", function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      calCursor = parseDateLocal(currentDate);
+      toolsDrawer.classList.add("open");
+      yearBtn.classList.add("active");
+      yearBtn.setAttribute("aria-expanded", "true");
+      [panelEntries, panelReminders, panelCalendar, panelTheme, panelDrive].forEach(function (p) {
+        if (p && p !== panelCalendar) p.classList.remove("open");
+      });
+      panelCalendar.classList.add("open");
+      toolsDrawer.classList.remove("reminders-focus");
+      renderCalendar();
+    });
+  }
+
   function openSubPanel(panelEl, remindersOnly) {
     [panelEntries, panelReminders, panelCalendar, panelTheme, panelDrive].forEach(function (p) {
       if (p && p !== panelEl) p.classList.remove("open");
@@ -599,7 +599,7 @@
     const info = getDateParts(dateStr);
     displayDay.textContent = info.day; displayMonthShort.textContent = info.monthShort;
     displayWeekday.textContent = info.weekday; displayFullDate.textContent = info.full;
-    yearText.textContent = String(info.year === new Date().getFullYear() ? 2027 : info.year);
+    yearText.textContent = String(info.year);
     updateReminderHeaderIndicator(dateStr);
   }
   function autoGrowEditor() { diaryEditor.style.height = "auto"; const minH = Math.max(window.innerHeight * 0.65, 360); diaryEditor.style.height = Math.max(diaryEditor.scrollHeight, minH) + "px"; }
@@ -622,6 +622,59 @@
   diaryEditor.addEventListener("input", function () { autoGrowEditor(); updateWordCount(); saveState.textContent = "Saving..."; clearTimeout(saveTimer); saveTimer = setTimeout(saveCurrentPage, 300); });
   window.addEventListener("resize", autoGrowEditor);
   pageDateInput.addEventListener("change", function () { if (pageDateInput.value) loadPageForDate(pageDateInput.value); });
+
+  // Tap/click anywhere on any line inside the page to jump cursor and type right on that line
+  function focusLineAtClientY(clientY) {
+    const rect = diaryEditor.getBoundingClientRect();
+    const relY = Math.max(0, clientY - rect.top);
+    const lineH = parseFloat(getComputedStyle(diaryEditor).lineHeight) || 34;
+    const targetLine = Math.floor(relY / lineH);
+    const lines = diaryEditor.value.split("\n");
+    if (targetLine >= lines.length) {
+      const addCount = targetLine - lines.length + 1;
+      diaryEditor.value += "\n".repeat(addCount);
+      autoGrowEditor();
+      const endPos = diaryEditor.value.length;
+      diaryEditor.focus();
+      diaryEditor.setSelectionRange(endPos, endPos);
+      saveCurrentPage();
+    } else {
+      diaryEditor.focus();
+    }
+  }
+  diaryEditor.addEventListener("click", function (e) {
+    focusLineAtClientY(e.clientY);
+  });
+  pageBody.addEventListener("click", function (e) {
+    if (e.target === pageBody) {
+      focusLineAtClientY(e.clientY);
+    }
+  });
+
+  // Double-tap / double-click anywhere on screen -> jump to Today's date
+  function goToTodayPage() {
+    const today = getTodayStr();
+    saveCurrentPage();
+    if (currentDate !== today) {
+      loadPageForDate(today);
+    }
+    statusText.textContent = "Today: " + today;
+  }
+  let lastTapTime = 0;
+  document.addEventListener("dblclick", function (e) {
+    if (e.target.closest("button, input, select, .modal-card, .tools-drawer")) return;
+    goToTodayPage();
+  });
+  document.addEventListener("touchend", function (e) {
+    if (e.target.closest("button, input, select, .modal-card, .tools-drawer")) return;
+    const now = Date.now();
+    if (now - lastTapTime > 40 && now - lastTapTime < 300) {
+      goToTodayPage();
+      lastTapTime = 0;
+    } else {
+      lastTapTime = now;
+    }
+  }, { passive: true });
 
   addImageBtn.addEventListener("click", function () { imageFileInput.click(); });
   imageFileInput.addEventListener("change", function () {
@@ -655,27 +708,143 @@
   }
 
   function downloadDataUrl(dataUrl, filename) { const a = document.createElement("a"); a.href = dataUrl; a.download = filename; document.body.appendChild(a); a.click(); document.body.removeChild(a); }
+
+  // Fixed PNG Export: draws ruled lines, wrapped typed text, date header, actual year, and attached photos
+  function wrapTextLines(ctx, text, maxWidth) {
+    const out = [];
+    const paras = String(text || "").split("\n");
+    paras.forEach(function (para) {
+      if (!para) { out.push(""); return; }
+      const words = para.split(" ");
+      let line = "";
+      words.forEach(function (word) {
+        const test = line ? line + " " + word : word;
+        if (ctx.measureText(test).width > maxWidth && line) {
+          out.push(line);
+          line = word;
+        } else {
+          line = test;
+        }
+      });
+      if (line) out.push(line);
+    });
+    return out;
+  }
+
   async function exportPageAsPng() {
     const wasOpen = toolsDrawer.classList.contains("open"); toolsDrawer.classList.remove("open"); document.body.classList.add("exporting");
     try {
-      const width = 900; const lines = (diaryEditor.value || "").split("\n"); const entry = pages[currentDate] || { images: [] };
-      const height = Math.max(1150, 260 + lines.length * 42 + (entry.images ? entry.images.length * 240 : 0));
-      const canvas = document.createElement("canvas"); canvas.width = width; canvas.height = height; const ctx = canvas.getContext("2d");
-      ctx.fillStyle = document.body.classList.contains("dark") ? "#191c1b" : "#fffdf8"; ctx.fillRect(0, 0, width, height);
-      ctx.fillStyle = "#1c4b3c"; ctx.fillRect(0, 0, 12, height);
-      ctx.fillStyle = document.body.classList.contains("dark") ? "#eeebe4" : "#1e1c19"; ctx.font = "700 34px Georgia, serif"; ctx.fillText(displayFullDate.textContent, 44, 72);
-      ctx.fillStyle = "#a57f3d"; ctx.fillText("2027", width - 130, 72);
-      const _pngUrl = canvas.toDataURL("image/png"); openPngPreview(_pngUrl, "diary-" + currentDate + ".png"); downloadDataUrl(_pngUrl, "diary-" + currentDate + ".png"); statusText.textContent = "PNG exported";
-    } finally { document.body.classList.remove("exporting"); if (wasOpen) toolsDrawer.classList.add("open"); }
+      const width = 900;
+      const lineH = 44;
+      const marginLeft = 56;
+      const maxTextW = width - marginLeft - 48;
+      const isDark = document.body.classList.contains("dark");
+      const entry = pages[currentDate] || { images: [] };
+      const tempC = document.createElement("canvas");
+      const tempCtx = tempC.getContext("2d");
+      tempCtx.font = "400 24px 'Noto Sans Malayalam', 'Inter', sans-serif";
+      const wrappedLines = wrapTextLines(tempCtx, diaryEditor.value || "", maxTextW);
+      const textStartY = 165;
+      const minLines = Math.max(wrappedLines.length, 16);
+      const imgExtra = (entry.images && entry.images.length) ? entry.images.length * 280 : 0;
+      const height = Math.max(1150, textStartY + minLines * lineH + imgExtra + 100);
+
+      const canvas = document.createElement("canvas");
+      canvas.width = width; canvas.height = height;
+      const ctx = canvas.getContext("2d");
+
+      // Background
+      ctx.fillStyle = isDark ? "#191c1b" : "#fffdf8";
+      ctx.fillRect(0, 0, width, height);
+
+      // Left spine accent
+      ctx.fillStyle = "#1c4b3c";
+      ctx.fillRect(0, 0, 12, height);
+
+      // Vertical margin rule
+      ctx.strokeStyle = isDark ? "rgba(214, 122, 112, 0.25)" : "rgba(186, 86, 76, 0.28)";
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(42, 120); ctx.lineTo(42, height - 40); ctx.stroke();
+
+      // Header date & actual year
+      ctx.fillStyle = isDark ? "#eeebe4" : "#1e1c19";
+      ctx.font = "700 34px Georgia, serif";
+      ctx.fillText(displayFullDate.textContent, 48, 72);
+      ctx.fillStyle = "#a57f3d";
+      ctx.textAlign = "right";
+      ctx.fillText(yearText.textContent || String(getDateParts(currentDate).year), width - 48, 72);
+      ctx.textAlign = "left";
+
+      // Header divider
+      ctx.strokeStyle = isDark ? "#2a2e2c" : "#e2dacb";
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(24, 102); ctx.lineTo(width - 24, 102); ctx.stroke();
+
+      // Ruled lines
+      ctx.strokeStyle = isDark ? "#2a2e2c" : "#e2dacb";
+      ctx.lineWidth = 1;
+      for (let y = textStartY; y < height - 50; y += lineH) {
+        ctx.beginPath(); ctx.moveTo(24, y + 10); ctx.lineTo(width - 24, y + 10); ctx.stroke();
+      }
+
+      // Draw typed text
+      ctx.fillStyle = isDark ? "#eeebe4" : "#1e1c19";
+      ctx.font = "400 24px 'Noto Sans Malayalam', 'Inter', sans-serif";
+      wrappedLines.forEach(function (ln, idx) {
+        ctx.fillText(ln, marginLeft, textStartY + idx * lineH);
+      });
+
+      // Draw attached photos below text
+      let imgY = textStartY + Math.max(wrappedLines.length, 1) * lineH + 36;
+      if (entry.images && entry.images.length) {
+        for (let i = 0; i < entry.images.length; i++) {
+          const src = entry.images[i].src;
+          if (!src) continue;
+          await new Promise(function (resolve) {
+            const img = new Image();
+            img.crossOrigin = "anonymous";
+            img.onload = function () {
+              const targetW = Math.min(340, width - marginLeft - 48);
+              const ratio = img.height / (img.width || 1);
+              const targetH = Math.min(260, targetW * ratio);
+              ctx.drawImage(img, marginLeft, imgY, targetW, targetH);
+              imgY += targetH + 24;
+              resolve();
+            };
+            img.onerror = resolve;
+            img.src = src;
+          });
+        }
+      }
+
+      const _pngUrl = canvas.toDataURL("image/png");
+      openPngPreview(_pngUrl, "diary-" + currentDate + ".png");
+      downloadDataUrl(_pngUrl, "diary-" + currentDate + ".png");
+      statusText.textContent = "PNG exported";
+    } finally {
+      document.body.classList.remove("exporting");
+      if (wasOpen) toolsDrawer.classList.add("open");
+    }
   }
   exportPngBtn.addEventListener("click", exportPageAsPng);
-  exportPdfBtn.addEventListener("click", function () { const wasOpen = toolsDrawer.classList.contains("open"); toolsDrawer.classList.remove("open"); window.print(); if (wasOpen) toolsDrawer.classList.add("open"); });
+  function triggerPrintFromTop() {
+    const wasOpen = toolsDrawer.classList.contains("open");
+    toolsDrawer.classList.remove("open");
+    window.scrollTo(0, 0);
+    setTimeout(function () {
+      window.print();
+      if (wasOpen) toolsDrawer.classList.add("open");
+    }, 60);
+  }
+  exportPdfBtn.addEventListener("click", triggerPrintFromTop);
+  if (printBtn) printBtn.addEventListener("click", triggerPrintFromTop);
 
   btnCalendar.addEventListener("click", function () { openSubPanel(panelCalendar, false); renderCalendar(); });
   document.getElementById("calPrevBtn").addEventListener("click", function () { calCursor.setMonth(calCursor.getMonth() - 1); renderCalendar(); });
   document.getElementById("calNextBtn").addEventListener("click", function () { calCursor.setMonth(calCursor.getMonth() + 1); renderCalendar(); });
   function renderCalendar() {
     const y = calCursor.getFullYear(), m = calCursor.getMonth();
+    const todayStr = getTodayStr();
     calMonthTitle.textContent = new Date(y, m, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" });
     calGrid.innerHTML = "";
     ["S","M","T","W","T","F","S"].forEach(function (h) { const el = document.createElement("div"); el.className = "cal-head"; el.textContent = h; calGrid.appendChild(el); });
@@ -685,13 +854,18 @@
       const ds = y + "-" + String(m + 1).padStart(2, "0") + "-" + String(d).padStart(2, "0");
       const dtObj = parseDateLocal(ds);
       const btn = document.createElement("button"); btn.type = "button"; btn.className = "cal-day";
+      const p = pages[ds];
+      const hasEntry = !!(p && ((p.text && p.text.trim()) || (p.images && p.images.length) || (p.voices && p.voices.length)));
       const hasRem = reminders.some(function (r) {
         if (!r.date) return false;
         if (r.date === ds) return true;
         if (isYearlyReminder(r)) { const rDt = parseDateLocal(r.date); return rDt.getMonth() === dtObj.getMonth() && rDt.getDate() === dtObj.getDate(); }
         return false;
       });
-      if (pages[ds] || hasRem) btn.classList.add("has-dot");
+      if (hasEntry) btn.classList.add("has-entry");
+      if (hasRem) btn.classList.add("has-rem");
+      if (hasEntry || hasRem) btn.classList.add("has-dot");
+      if (ds === todayStr) btn.classList.add("today-ring");
       if (ds === currentDate) btn.classList.add("selected");
       btn.textContent = String(d);
       btn.addEventListener("click", function () { loadPageForDate(ds); renderCalendar(); });
@@ -714,7 +888,7 @@
       (dayRems.length ? '<div style="font-size:0.78rem;color:var(--gold);font-weight:600;">' + dayRems.map(function (r) { return r.tag + ": " + r.title; }).join(" • ") + '</div>' : '');
   }
   calExportPngBtn.addEventListener("click", exportPageAsPng);
-  calExportPdfBtn.addEventListener("click", function () { window.print(); });
+  calExportPdfBtn.addEventListener("click", triggerPrintFromTop);
 
   btnAllEntries.addEventListener("click", function () { openSubPanel(panelEntries, false); renderAllEntries(); });
   function renderAllEntries() {
