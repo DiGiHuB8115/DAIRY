@@ -540,7 +540,7 @@
 
   yearBtn.addEventListener("click", function (e) {
     e.preventDefault(); e.stopPropagation();
-    toolsDrawer.classList.remove("reminders-focus");
+    toolsDrawer.classList.remove("reminders-focus", "calendar-focus");
     const isOpen = toolsDrawer.classList.toggle("open");
     yearBtn.classList.toggle("active", isOpen);
     yearBtn.setAttribute("aria-expanded", String(isOpen));
@@ -551,15 +551,19 @@
     dateBadgeBtn.addEventListener("click", function (e) {
       e.preventDefault();
       e.stopPropagation();
+      const wasCalFocus = toolsDrawer.classList.contains("open") && toolsDrawer.classList.contains("calendar-focus") && panelCalendar.classList.contains("open");
+      if (wasCalFocus) {
+        toolsDrawer.classList.remove("open", "calendar-focus");
+        panelCalendar.classList.remove("open");
+        return;
+      }
       calCursor = parseDateLocal(currentDate);
-      toolsDrawer.classList.add("open");
-      yearBtn.classList.add("active");
-      yearBtn.setAttribute("aria-expanded", "true");
+      toolsDrawer.classList.remove("reminders-focus");
+      toolsDrawer.classList.add("open", "calendar-focus");
       [panelEntries, panelReminders, panelCalendar, panelTheme, panelDrive].forEach(function (p) {
         if (p && p !== panelCalendar) p.classList.remove("open");
       });
       panelCalendar.classList.add("open");
-      toolsDrawer.classList.remove("reminders-focus");
       renderCalendar();
     });
   }
@@ -574,14 +578,14 @@
       toolsDrawer.classList.toggle("reminders-focus", willOpen);
       if (willOpen) toolsDrawer.classList.add("open");
     } else {
-      toolsDrawer.classList.remove("reminders-focus");
+      toolsDrawer.classList.remove("reminders-focus", "calendar-focus");
     }
   }
   document.querySelectorAll("[data-close-panel]").forEach(function (btn) {
     btn.addEventListener("click", function () {
       const el = document.getElementById(btn.getAttribute("data-close-panel"));
       if (el) el.classList.remove("open");
-      toolsDrawer.classList.remove("reminders-focus");
+      toolsDrawer.classList.remove("reminders-focus", "calendar-focus");
     });
   });
 
@@ -655,8 +659,22 @@
   function goToTodayPage() {
     const today = getTodayStr();
     saveCurrentPage();
+    playPageFlipSound();
     if (currentDate !== today) {
       loadPageForDate(today);
+    }
+    const badgeEl = dateBadgeBtn ? dateBadgeBtn.querySelector(".date-badge") : null;
+    if (badgeEl) {
+      badgeEl.classList.remove("flash-blink");
+      void badgeEl.offsetWidth;
+      badgeEl.classList.add("flash-blink");
+      setTimeout(function () { badgeEl.classList.remove("flash-blink"); }, 700);
+    }
+    if (diarySheet) {
+      diarySheet.classList.remove("today-flash");
+      void diarySheet.offsetWidth;
+      diarySheet.classList.add("today-flash");
+      setTimeout(function () { diarySheet.classList.remove("today-flash"); }, 760);
     }
     statusText.textContent = "Today: " + today;
   }
@@ -836,7 +854,116 @@
       if (wasOpen) toolsDrawer.classList.add("open");
     }, 60);
   }
-  exportPdfBtn.addEventListener("click", triggerPrintFromTop);
+  async function renderPageCanvasForExport() {
+    const width = 900;
+    const lineH = 44;
+    const marginLeft = 56;
+    const maxTextW = width - marginLeft - 48;
+    const isDark = document.body.classList.contains("dark");
+    const entry = pages[currentDate] || { images: [] };
+    const tempC = document.createElement("canvas");
+    const tempCtx = tempC.getContext("2d");
+    tempCtx.font = "400 24px 'Noto Sans Malayalam', 'Inter', sans-serif";
+    const wrappedLines = wrapTextLines(tempCtx, diaryEditor.value || "", maxTextW);
+    const textStartY = 165;
+    const minLines = Math.max(wrappedLines.length, 16);
+    const imgExtra = (entry.images && entry.images.length) ? entry.images.length * 280 : 0;
+    const height = Math.max(1150, textStartY + minLines * lineH + imgExtra + 100);
+
+    const canvas = document.createElement("canvas");
+    canvas.width = width; canvas.height = height;
+    const ctx = canvas.getContext("2d");
+
+    ctx.fillStyle = isDark ? "#191c1b" : "#fffdf8";
+    ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = "#1c4b3c";
+    ctx.fillRect(0, 0, 12, height);
+    ctx.strokeStyle = isDark ? "rgba(214, 122, 112, 0.25)" : "rgba(186, 86, 76, 0.28)";
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(42, 120); ctx.lineTo(42, height - 40); ctx.stroke();
+
+    ctx.fillStyle = isDark ? "#eeebe4" : "#1e1c19";
+    ctx.font = "700 34px Georgia, serif";
+    ctx.fillText(displayFullDate.textContent, 48, 72);
+    ctx.fillStyle = "#a57f3d";
+    ctx.textAlign = "right";
+    ctx.fillText(yearText.textContent || String(getDateParts(currentDate).year), width - 48, 72);
+    ctx.textAlign = "left";
+
+    ctx.strokeStyle = isDark ? "#2a2e2c" : "#e2dacb";
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(24, 102); ctx.lineTo(width - 24, 102); ctx.stroke();
+
+    ctx.strokeStyle = isDark ? "#2a2e2c" : "#e2dacb";
+    ctx.lineWidth = 1;
+    for (let y = textStartY; y < height - 50; y += lineH) {
+      ctx.beginPath(); ctx.moveTo(24, y + 10); ctx.lineTo(width - 24, y + 10); ctx.stroke();
+    }
+
+    ctx.fillStyle = isDark ? "#eeebe4" : "#1e1c19";
+    ctx.font = "400 24px 'Noto Sans Malayalam', 'Inter', sans-serif";
+    wrappedLines.forEach(function (ln, idx) {
+      ctx.fillText(ln, marginLeft, textStartY + idx * lineH);
+    });
+
+    let imgY = textStartY + Math.max(wrappedLines.length, 1) * lineH + 36;
+    if (entry.images && entry.images.length) {
+      for (let i = 0; i < entry.images.length; i++) {
+        const src = entry.images[i].src;
+        if (!src) continue;
+        await new Promise(function (resolve) {
+          const img = new Image();
+          img.crossOrigin = "anonymous";
+          img.onload = function () {
+            const targetW = Math.min(340, width - marginLeft - 48);
+            const ratio = img.height / (img.width || 1);
+            const targetH = Math.min(260, targetW * ratio);
+            ctx.drawImage(img, marginLeft, imgY, targetW, targetH);
+            imgY += targetH + 24;
+            resolve();
+          };
+          img.onerror = resolve;
+          img.src = src;
+        });
+      }
+    }
+    return canvas;
+  }
+
+  async function downloadPageAsPdf() {
+    const wasOpen = toolsDrawer.classList.contains("open");
+    toolsDrawer.classList.remove("open");
+    document.body.classList.add("exporting");
+    try {
+      const canvas = await renderPageCanvasForExport();
+      if (window.jspdf && window.jspdf.jsPDF) {
+        const pdf = new window.jspdf.jsPDF({ orientation: "p", unit: "mm", format: "a4" });
+        const pageW = pdf.internal.pageSize.getWidth();
+        const pageH = pdf.internal.pageSize.getHeight();
+        const imgData = canvas.toDataURL("image/jpeg", 0.92);
+        const imgW = pageW - 10;
+        const imgH = (canvas.height * imgW) / canvas.width;
+        let heightLeft = imgH;
+        let position = 5;
+        pdf.addImage(imgData, "JPEG", 5, position, imgW, imgH);
+        heightLeft -= (pageH - 10);
+        while (heightLeft > 0) {
+          pdf.addPage();
+          position = heightLeft - imgH + 5;
+          pdf.addImage(imgData, "JPEG", 5, position, imgW, imgH);
+          heightLeft -= (pageH - 10);
+        }
+        pdf.save("diary-" + currentDate + ".pdf");
+        statusText.textContent = "PDF downloaded";
+      } else {
+        triggerPrintFromTop();
+      }
+    } finally {
+      document.body.classList.remove("exporting");
+      if (wasOpen) toolsDrawer.classList.add("open");
+    }
+  }
+  exportPdfBtn.addEventListener("click", downloadPageAsPdf);
   if (printBtn) printBtn.addEventListener("click", triggerPrintFromTop);
 
   btnCalendar.addEventListener("click", function () { openSubPanel(panelCalendar, false); renderCalendar(); });
@@ -888,7 +1015,7 @@
       (dayRems.length ? '<div style="font-size:0.78rem;color:var(--gold);font-weight:600;">' + dayRems.map(function (r) { return r.tag + ": " + r.title; }).join(" • ") + '</div>' : '');
   }
   calExportPngBtn.addEventListener("click", exportPageAsPng);
-  calExportPdfBtn.addEventListener("click", triggerPrintFromTop);
+  calExportPdfBtn.addEventListener("click", downloadPageAsPdf);
 
   btnAllEntries.addEventListener("click", function () { openSubPanel(panelEntries, false); renderAllEntries(); });
   function renderAllEntries() {
