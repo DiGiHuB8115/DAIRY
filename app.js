@@ -737,23 +737,12 @@
     const sel = window.getSelection();
     if (sel && sel.toString().trim().length > 0) return;
     if (e.target === diaryEditor) {
-      const rect = diaryEditor.getBoundingClientRect();
-      const relX = e.clientX - rect.left;
-      if (relX > 90) {
-        createFreeTextAt(e.clientX, e.clientY);
-      } else {
-        focusLineAtClientY(e.clientY);
-      }
+      focusLineAtClientY(e.clientY);
     }
   });
   pageBody.addEventListener("click", function (e) {
     if (e.target === pageBody) {
-      const rect = pageBody.getBoundingClientRect();
-      if (e.clientX - rect.left > 90) {
-        createFreeTextAt(e.clientX, e.clientY);
-      } else {
-        focusLineAtClientY(e.clientY);
-      }
+      focusLineAtClientY(e.clientY);
     }
   });
 
@@ -763,9 +752,8 @@
     const today = getTodayStr();
     saveCurrentPage();
     playPageFlipSound();
-    if (currentDate !== today) {
-      loadPageForDate(today);
-    }
+    isFlipping = false;
+    loadPageForDate(today);
     const badgeEl = dateBadgeBtn ? dateBadgeBtn.querySelector(".date-badge") : null;
     if (badgeEl) {
       badgeEl.classList.remove("flash-blink");
@@ -1591,7 +1579,7 @@
     setTimeout(function () { if (badgeFlipLeaf) badgeFlipLeaf.classList.remove("active", "peel-up", "drop-down"); isFlipping = false; }, 440);
   }
   let dragStartX = 0, dragStartY = 0, dragTracking = false;
-  function onDragStart(clientX, clientY, target) { if (isFlipping || toolsDrawer.classList.contains("open") || pngPreviewModal.classList.contains("open") || confirmModal.classList.contains("open") || (remDetailPopup && remDetailPopup.classList.contains("open")) || (remActionModal && remActionModal.classList.contains("open"))) return; if (target && target.closest(".photo-sticker, .tools-drawer, .modal-backdrop, button, input, select")) return; dragStartX = clientX; dragStartY = clientY; dragTracking = true; }
+  function onDragStart(clientX, clientY, target) { if (isFlipping || toolsDrawer.classList.contains("open") || pngPreviewModal.classList.contains("open") || confirmModal.classList.contains("open") || (remDetailPopup && remDetailPopup.classList.contains("open")) || (remActionModal && remActionModal.classList.contains("open"))) return; if (target && target.closest(".photo-sticker, .tools-drawer, .modal-backdrop, button, input, select, .sel-popup")) return; dragStartX = clientX; dragStartY = clientY; dragTracking = true; }
   function onDragEnd(clientX, clientY) { if (!dragTracking) return; dragTracking = false; const dx = clientX - dragStartX, dy = clientY - dragStartY; if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy)) flipToDate(dx < 0 ? 1 : -1, false); }
   diarySheet.addEventListener("touchstart", function (e) { if (!e.touches || !e.touches.length) return; onDragStart(e.touches[0].clientX, e.touches[0].clientY, e.target); }, { passive: true });
   diarySheet.addEventListener("touchend", function (e) { if (!e.changedTouches || !e.changedTouches.length) return; onDragEnd(e.changedTouches[0].clientX, e.changedTouches[0].clientY); }, { passive: true });
