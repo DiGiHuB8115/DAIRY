@@ -555,7 +555,6 @@
     yearBtn.setAttribute("aria-expanded", String(isOpen));
   });
 
-  // Tap green calendar date badge -> open full calendar panel showing saved dates
   if (dateBadgeBtn) {
     dateBadgeBtn.addEventListener("click", function (e) {
       e.preventDefault();
@@ -634,31 +633,67 @@
     if (saveJSON(STORAGE_KEY, pages)) saveState.textContent = "Saved";
     updateWordCount();
   }
-  diaryEditor.addEventListener("input", function () { autoGrowEditor(); updateWordCount(); saveState.textContent = "Saving..."; clearTimeout(saveTimer); saveTimer = setTimeout(saveCurrentPage, 300); });
+  diaryEditor.addEventListener("input", function () {
+    diaryEditor.querySelectorAll("span.diary-styled-span").forEach(function (sp) {
+      if (!sp.textContent) sp.remove();
+    });
+    autoGrowEditor(); updateWordCount(); saveState.textContent = "Saving..."; clearTimeout(saveTimer); saveTimer = setTimeout(saveCurrentPage, 300);
+  });
   window.addEventListener("resize", autoGrowEditor);
   pageDateInput.addEventListener("change", function () { if (pageDateInput.value) loadPageForDate(pageDateInput.value); });
 
-  // Tap/click anywhere on any line inside the page to jump cursor and type right on that line
+  // Tap/click ANYWHERE on the page (center, bottom, any blank line) to jump cursor and start typing right there (fixed for contenteditable!)
   function focusLineAtClientY(clientY) {
     const rect = diaryEditor.getBoundingClientRect();
     const relY = Math.max(0, clientY - rect.top);
     const lineH = parseFloat(getComputedStyle(diaryEditor).lineHeight) || 34;
     const targetLine = Math.floor(relY / lineH);
-    const lines = diaryEditor.value.split("\n");
+    const rawText = diaryEditor.innerText || "";
+    const lines = rawText.split("\n");
     if (targetLine >= lines.length) {
       const addCount = targetLine - lines.length + 1;
-      diaryEditor.value += "\n".repeat(addCount);
+      const frag = document.createDocumentFragment();
+      for (let i = 0; i < addCount; i++) {
+        frag.appendChild(document.createElement("br"));
+      }
+      const marker = document.createTextNode("\u200B");
+      frag.appendChild(marker);
+      diaryEditor.appendChild(frag);
       autoGrowEditor();
-      const endPos = diaryEditor.value.length;
       diaryEditor.focus();
-      diaryEditor.setSelectionRange(endPos, endPos);
+      const sel = window.getSelection();
+      const range = document.createRange();
+      range.setStart(marker, 1);
+      range.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(range);
       saveCurrentPage();
     } else {
       diaryEditor.focus();
     }
   }
   diaryEditor.addEventListener("click", function (e) {
-    focusLineAtClientY(e.clientY);
+    const bell = e.target.closest(".inline-rem-bell");
+    if (bell) {
+      e.preventDefault();
+      e.stopPropagation();
+      const remId = bell.getAttribute("data-rem-id");
+      const rem = reminders.find(function (item) { return String(item.id) === String(remId); });
+      if (rem) {
+        openReminderManageModal(rem, false);
+      } else {
+        askYesNo("Remove Bell?", "This reminder was deleted. Remove this bell icon?", function () {
+          bell.remove();
+          saveCurrentPage();
+        });
+      }
+      return;
+    }
+    const sel = window.getSelection();
+    if (sel && sel.toString().trim().length > 0) return;
+    if (e.target === diaryEditor) {
+      focusLineAtClientY(e.clientY);
+    }
   });
   pageBody.addEventListener("click", function (e) {
     if (e.target === pageBody) {
@@ -666,44 +701,7 @@
     }
   });
 
-  // Double-tap / double-click anywhere on screen -> jump to Today's date
-  function goToTodayPage() {
-    const today = getTodayStr();
-    saveCurrentPage();
-    playPageFlipSound();
-    if (currentDate !== today) {
-      loadPageForDate(today);
-    }
-    const badgeEl = dateBadgeBtn ? dateBadgeBtn.querySelector(".date-badge") : null;
-    if (badgeEl) {
-      badgeEl.classList.remove("flash-blink");
-      void badgeEl.offsetWidth;
-      badgeEl.classList.add("flash-blink");
-      setTimeout(function () { badgeEl.classList.remove("flash-blink"); }, 700);
-    }
-    if (diarySheet) {
-      diarySheet.classList.remove("today-flash");
-      void diarySheet.offsetWidth;
-      diarySheet.classList.add("today-flash");
-      setTimeout(function () { diarySheet.classList.remove("today-flash"); }, 760);
-    }
-    statusText.textContent = "Today: " + today;
-  }
-  let lastTapTime = 0;
-  document.addEventListener("dblclick", function (e) {
-    if (e.target.closest("button, input, select, .modal-card, .tools-drawer")) return;
-    goToTodayPage();
-  });
-  document.addEventListener("touchend", function (e) {
-    if (e.target.closest("button, input, select, .modal-card, .tools-drawer")) return;
-    const now = Date.now();
-    if (now - lastTapTime > 40 && now - lastTapTime < 300) {
-      goToTodayPage();
-      lastTapTime = 0;
-    } else {
-      lastTapTime = now;
-    }
-  }, { passive: true });
+  // Double-tap / double-click jump to Today REMOVED as requested so it never accidentally switches pages while selecting text.
 
   addImageBtn.addEventListener("click", function () { imageFileInput.click(); });
   imageFileInput.addEventListener("change", function () {
@@ -738,7 +736,6 @@
 
   function downloadDataUrl(dataUrl, filename) { const a = document.createElement("a"); a.href = dataUrl; a.download = filename; document.body.appendChild(a); a.click(); document.body.removeChild(a); }
 
-  // Fixed PNG Export: draws ruled lines, wrapped typed text, date header, actual year, and attached photos
   function wrapTextLines(ctx, text, maxWidth) {
     const out = [];
     const paras = String(text || "").split("\n");
@@ -763,89 +760,7 @@
   async function exportPageAsPng() {
     const wasOpen = toolsDrawer.classList.contains("open"); toolsDrawer.classList.remove("open"); document.body.classList.add("exporting");
     try {
-      const width = 900;
-      const lineH = 44;
-      const marginLeft = 56;
-      const maxTextW = width - marginLeft - 48;
-      const isDark = document.body.classList.contains("dark");
-      const entry = pages[currentDate] || { images: [] };
-      const tempC = document.createElement("canvas");
-      const tempCtx = tempC.getContext("2d");
-      tempCtx.font = "400 24px 'Noto Sans Malayalam', 'Inter', sans-serif";
-      const wrappedLines = wrapTextLines(tempCtx, getEditorText() || "", maxTextW);
-      const textStartY = 165;
-      const minLines = Math.max(wrappedLines.length, 16);
-      const imgExtra = (entry.images && entry.images.length) ? entry.images.length * 280 : 0;
-      const height = Math.max(1150, textStartY + minLines * lineH + imgExtra + 100);
-
-      const canvas = document.createElement("canvas");
-      canvas.width = width; canvas.height = height;
-      const ctx = canvas.getContext("2d");
-
-      // Background
-      ctx.fillStyle = isDark ? "#191c1b" : "#fffdf8";
-      ctx.fillRect(0, 0, width, height);
-
-      // Left spine accent
-      ctx.fillStyle = "#1c4b3c";
-      ctx.fillRect(0, 0, 12, height);
-
-      // Vertical margin rule
-      ctx.strokeStyle = isDark ? "rgba(214, 122, 112, 0.25)" : "rgba(186, 86, 76, 0.28)";
-      ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(42, 120); ctx.lineTo(42, height - 40); ctx.stroke();
-
-      // Header date & actual year
-      ctx.fillStyle = isDark ? "#eeebe4" : "#1e1c19";
-      ctx.font = "700 34px Georgia, serif";
-      ctx.fillText(displayFullDate.textContent, 48, 72);
-      ctx.fillStyle = "#a57f3d";
-      ctx.textAlign = "right";
-      ctx.fillText(yearText.textContent || String(getDateParts(currentDate).year), width - 48, 72);
-      ctx.textAlign = "left";
-
-      // Header divider
-      ctx.strokeStyle = isDark ? "#2a2e2c" : "#e2dacb";
-      ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(24, 102); ctx.lineTo(width - 24, 102); ctx.stroke();
-
-      // Ruled lines
-      ctx.strokeStyle = isDark ? "#2a2e2c" : "#e2dacb";
-      ctx.lineWidth = 1;
-      for (let y = textStartY; y < height - 50; y += lineH) {
-        ctx.beginPath(); ctx.moveTo(24, y + 10); ctx.lineTo(width - 24, y + 10); ctx.stroke();
-      }
-
-      // Draw typed text
-      ctx.fillStyle = isDark ? "#eeebe4" : "#1e1c19";
-      ctx.font = "400 24px 'Noto Sans Malayalam', 'Inter', sans-serif";
-      wrappedLines.forEach(function (ln, idx) {
-        ctx.fillText(ln, marginLeft, textStartY + idx * lineH);
-      });
-
-      // Draw attached photos below text
-      let imgY = textStartY + Math.max(wrappedLines.length, 1) * lineH + 36;
-      if (entry.images && entry.images.length) {
-        for (let i = 0; i < entry.images.length; i++) {
-          const src = entry.images[i].src;
-          if (!src) continue;
-          await new Promise(function (resolve) {
-            const img = new Image();
-            img.crossOrigin = "anonymous";
-            img.onload = function () {
-              const targetW = Math.min(340, width - marginLeft - 48);
-              const ratio = img.height / (img.width || 1);
-              const targetH = Math.min(260, targetW * ratio);
-              ctx.drawImage(img, marginLeft, imgY, targetW, targetH);
-              imgY += targetH + 24;
-              resolve();
-            };
-            img.onerror = resolve;
-            img.src = src;
-          });
-        }
-      }
-
+      const canvas = await renderPageCanvasForExport();
       const _pngUrl = canvas.toDataURL("image/png");
       openPngPreview(_pngUrl, "diary-" + currentDate + ".png");
       downloadDataUrl(_pngUrl, "diary-" + currentDate + ".png");
@@ -1036,7 +951,17 @@
   }
   if (calOkBtn) {
     calOkBtn.addEventListener("click", function () {
-      // Mobile Notification Bar helper (Web Notification API + Service Worker)
+      panelCalendar.classList.remove("open");
+      toolsDrawer.classList.remove("open", "calendar-focus", "reminders-focus");
+      yearBtn.classList.remove("active");
+      yearBtn.setAttribute("aria-expanded", "false");
+      statusText.textContent = "Opened " + currentDate;
+    });
+  }
+  calExportPngBtn.addEventListener("click", exportPageAsPng);
+  calExportPdfBtn.addEventListener("click", downloadPageAsPdf);
+
+  // Mobile Notification Bar helper (Web Notification API + Service Worker)
   const NOTIFIED_KEY = "diary_2027_notified_v18";
   function requestNotificationPermissionIfNeeded() {
     try {
@@ -1085,8 +1010,7 @@
     saveJSON(NOTIFIED_KEY, notifiedMap);
   }
 
-
-  // Text Selection Floating Popup (Reliable Bold/Color/Size + Glass Quick Reminder Modal + Inline Swinging Bell)
+  // Text Selection Floating Popup (Opens IMMEDIATELY on any text selection; NO double-tap required)
   const selPopup = document.getElementById("selPopup");
   const selFontToggleBtn = document.getElementById("selFontToggleBtn");
   const selFontPanel = document.getElementById("selFontPanel");
@@ -1136,7 +1060,7 @@
     if (selFontPanel) selFontPanel.classList.remove("open");
   }
 
-  // Apply inline CSS span style reliably on mobile & desktop (works even where execCommand fails)
+  // Strictly apply style ONLY to the selected text span, and isolate following text to default style
   function applyInlineStyleToSelection(styleObj) {
     if (!savedSelectionRange) return;
     diaryEditor.focus();
@@ -1146,10 +1070,10 @@
     const range = sel.getRangeAt(0);
     if (!diaryEditor.contains(range.commonAncestorContainer)) return;
 
-    // If selection is already strictly inside a single .diary-styled-span matching the exact text, update it directly
     let existingSpan = null;
     const startEl = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
-    if (startEl && startEl.classList && startEl.classList.contains("diary-styled-span") && startEl === (range.endContainer.nodeType === 1 ? range.endContainer : range.endContainer.parentElement)) {
+    const endEl = range.endContainer.nodeType === 1 ? range.endContainer : range.endContainer.parentElement;
+    if (startEl && startEl.classList && startEl.classList.contains("diary-styled-span") && startEl === endEl) {
       if (startEl.textContent.trim() === sel.toString().trim()) {
         existingSpan = startEl;
       }
@@ -1174,36 +1098,22 @@
         const frag = range.extractContents();
         span.appendChild(frag);
         range.insertNode(span);
-        // Ensure a normal default text break exists after the styled span so typing elsewhere stays default font
-        const nextNode = span.nextSibling;
-        if (!nextNode || (nextNode.nodeType === 3 && nextNode.nodeValue === "")) {
-          const resetNode = document.createTextNode("\u200B");
-          span.parentNode.insertBefore(resetNode, span.nextSibling);
-        }
+
+        // Place a clean zero-width break after the styled span so further typing uses default color/font
+        const afterNode = document.createTextNode("\u200B");
+        span.parentNode.insertBefore(afterNode, span.nextSibling);
+
         const newRange = document.createRange();
         newRange.selectNodeContents(span);
         sel.removeAllRanges();
         sel.addRange(newRange);
         savedSelectionRange = newRange.cloneRange();
-      } catch (e) {
-        try {
-          if (styleObj.fontWeight) document.execCommand("bold", false, null);
-          if (styleObj.color) document.execCommand("foreColor", false, styleObj.color);
-        } catch (err) {}
-      }
+      } catch (e) {}
     }
     saveCurrentPage();
   }
 
-  // Ensure clicking outside a styled span resets typing to default font
-  diaryEditor.addEventListener("input", function () {
-    // Keep styled spans strictly inline and clean
-    diaryEditor.querySelectorAll("span.diary-styled-span").forEach(function (sp) {
-      if (!sp.textContent) sp.remove();
-    });
-  });
-
-  // Pressing Enter in diaryEditor always resets formatting on the new line to default font
+  // Pressing Enter always jumps out of any styled span so new lines are default font/color
   diaryEditor.addEventListener("keydown", function (e) {
     if (e.key === "Enter") {
       setTimeout(function () {
@@ -1224,7 +1134,6 @@
     }
   });
 
-  // Prevent toolbar buttons from stealing focus & clearing the text selection
   if (selPopup) {
     selPopup.addEventListener("mousedown", function (e) {
       if (e.target.tagName !== "INPUT") e.preventDefault();
@@ -1247,8 +1156,6 @@
     }
   });
   diaryEditor.addEventListener("mouseup", function () { captureSelection(); });
-  diaryEditor.addEventListener("click", function () { captureSelection(); });
-  diaryEditor.addEventListener("dblclick", function () { captureSelection(); });
   diaryEditor.addEventListener("touchend", function () { setTimeout(captureSelection, 30); });
 
   if (selCloseBtn) selCloseBtn.addEventListener("click", function () { hideSelPopup(); });
@@ -1313,7 +1220,6 @@
     }
   }
 
-  // Open standalone glassmorphic Quick Reminder Popup Modal
   if (selRemBtn) {
     selRemBtn.addEventListener("click", function (e) {
       e.preventDefault();
@@ -1345,7 +1251,6 @@
     });
   }
 
-  // Insert swinging bell right next to the selected word/line
   function insertInlineReminderBell(remId) {
     if (!savedSelectionRange) return;
     const bellSpan = document.createElement("span");
@@ -1401,45 +1306,6 @@
       statusText.textContent = "Reminder saved";
     });
   }
-
-  // Tap inline swinging bell in diary editor -> Edit / Delete / Cancel (Close) modal
-  diaryEditor.addEventListener("click", function (e) {
-    const bell = e.target.closest(".inline-rem-bell");
-    if (!bell) return;
-    e.preventDefault();
-    e.stopPropagation();
-    const remId = bell.getAttribute("data-rem-id");
-    const rem = reminders.find(function (item) { return String(item.id) === String(remId); });
-    if (rem) {
-      openReminderManageModal(rem, false);
-    } else {
-      askYesNo("Remove Bell?", "This reminder was deleted. Remove this bell icon?", function () {
-        bell.remove();
-        saveCurrentPage();
-      });
-    }
-  });
-
-  // Open specific date when launched from a notification URL (?date=YYYY-MM-DD)
-  try {
-    const params = new URLSearchParams(window.location.search);
-    const paramDate = params.get("date");
-    if (paramDate && /^\d{4}-\d{2}-\d{2}$/.test(paramDate)) {
-      currentDate = paramDate;
-    }
-  } catch (e) {}
-
-  loadPageForDate(currentDate);
-  triggerMobileReminderNotifications();
-      panelCalendar.classList.remove("open");
-      toolsDrawer.classList.remove("open", "calendar-focus", "reminders-focus");
-      yearBtn.classList.remove("active");
-      yearBtn.setAttribute("aria-expanded", "false");
-      statusText.textContent = "Opened " + currentDate;
-    });
-  }
-  calExportPngBtn.addEventListener("click", exportPageAsPng);
-  calExportPdfBtn.addEventListener("click", downloadPageAsPdf);
 
   btnAllEntries.addEventListener("click", function () { openSubPanel(panelEntries, false); renderAllEntries(); });
   function renderAllEntries() {
@@ -1639,177 +1505,6 @@
   if (pngCloseBtn) pngCloseBtn.addEventListener("click", function () { pngPreviewModal.classList.remove("open"); });
   if (pngShareBtn) pngShareBtn.addEventListener("click", async function () { if (!lastExportedDataUrl) return; try { const res = await fetch(lastExportedDataUrl); const blob = await res.blob(); const file = new File([blob], lastExportedFilename, { type: "image/png" }); if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: lastExportedFilename }); return; } } catch (e) {} downloadDataUrl(lastExportedDataUrl, lastExportedFilename); statusText.textContent = "If blocked, long-press image or open in Chrome"; });
 
-  // Mobile Notification Bar helper (Web Notification API + Service Worker)
-  const NOTIFIED_KEY = "diary_2027_notified_v18";
-  function requestNotificationPermissionIfNeeded() {
-    try {
-      if ("Notification" in window && Notification.permission === "default") {
-        Notification.requestPermission().catch(function () {});
-      }
-    } catch (e) {}
-  }
-  function triggerMobileReminderNotifications() {
-    if (!("Notification" in window) || Notification.permission !== "granted") return;
-    const todayStr = getTodayStr();
-    const todayDt = parseDateLocal(todayStr);
-    const notifiedMap = loadJSON(NOTIFIED_KEY, {});
-    reminders.forEach(function (r) {
-      if (!r || !r.date || !r.notifyBar) return;
-      const yearly = isYearlyReminder(r);
-      const daysBefore = typeof r.daysBefore === "number" ? r.daysBefore : 2;
-      const occDt = getOccurrenceForYear(r.date, todayDt, yearly, daysBefore);
-      const diffDays = Math.round((occDt - todayDt) / 86400000);
-      if (diffDays === 0 || (diffDays > 0 && diffDays <= daysBefore)) {
-        const key = String(r.id) + "_" + todayStr;
-        if (notifiedMap[key]) return;
-        const bodyText = diffDays === 0
-          ? ("Today is " + r.tag + ": " + r.title)
-          : (r.tag + ": " + r.title + " (" + diffDays + " day" + (diffDays === 1 ? "" : "s") + " left)");
-        const opts = {
-          body: bodyText,
-          icon: "./icon-192.png",
-          badge: "./icon-192.png",
-          tag: "diary-rem-" + r.id,
-          data: { url: "./index.html?date=" + encodeURIComponent(r.date) }
-        };
-        if (navigator.serviceWorker && navigator.serviceWorker.ready) {
-          navigator.serviceWorker.ready.then(function (reg) {
-            if (reg.showNotification) reg.showNotification("Digital Diary Reminder", opts);
-            else new Notification("Digital Diary Reminder", opts);
-          }).catch(function () {
-            try { new Notification("Digital Diary Reminder", opts); } catch (e) {}
-          });
-        } else {
-          try { new Notification("Digital Diary Reminder", opts); } catch (e) {}
-        }
-        notifiedMap[key] = true;
-      }
-    });
-    saveJSON(NOTIFIED_KEY, notifiedMap);
-  }
-
-
-  // Text Selection Floating Popup (Font Bold/Color/Size + Add to Reminder)
-  const selPopup = document.getElementById("selPopup");
-  const selFontToggleBtn = document.getElementById("selFontToggleBtn");
-  const selFontPanel = document.getElementById("selFontPanel");
-  const selRemBtn = document.getElementById("selRemBtn");
-  const selCloseBtn = document.getElementById("selCloseBtn");
-  const selBoldBtn = document.getElementById("selBoldBtn");
-  const selSizeUpBtn = document.getElementById("selSizeUpBtn");
-  const selSizeDownBtn = document.getElementById("selSizeDownBtn");
-  const selCustomColor = document.getElementById("selCustomColor");
-  let savedSelectionRange = null;
-  let savedSelectedText = "";
-
-  function captureSelection() {
-    const sel = window.getSelection();
-    if (!sel || sel.rangeCount === 0) return;
-    const text = sel.toString().trim();
-    if (!text) return;
-    const range = sel.getRangeAt(0);
-    if (!diaryEditor.contains(range.commonAncestorContainer)) return;
-    savedSelectionRange = range.cloneRange();
-    savedSelectedText = text;
-    if (selPopup) selPopup.classList.add("open");
-  }
-  function restoreSelection() {
-    if (!savedSelectionRange) return;
-    const sel = window.getSelection();
-    sel.removeAllRanges();
-    sel.addRange(savedSelectionRange);
-  }
-  function hideSelPopup() {
-    if (selPopup) selPopup.classList.remove("open");
-    if (selFontPanel) selFontPanel.classList.remove("open");
-  }
-
-  document.addEventListener("selectionchange", function () {
-    const sel = window.getSelection();
-    if (!sel || !sel.toString().trim()) return;
-    const range = sel.getRangeAt(0);
-    if (diaryEditor.contains(range.commonAncestorContainer)) {
-      savedSelectionRange = range.cloneRange();
-      savedSelectedText = sel.toString().trim();
-    }
-  });
-  diaryEditor.addEventListener("mouseup", function () { captureSelection(); });
-  diaryEditor.addEventListener("click", function () { captureSelection(); });
-  diaryEditor.addEventListener("dblclick", function () { captureSelection(); });
-  diaryEditor.addEventListener("touchend", function () { setTimeout(captureSelection, 30); });
-
-  if (selCloseBtn) selCloseBtn.addEventListener("click", function () { hideSelPopup(); });
-  if (selFontToggleBtn && selFontPanel) {
-    selFontToggleBtn.addEventListener("click", function (e) {
-      e.preventDefault();
-      e.stopPropagation();
-      selFontPanel.classList.toggle("open");
-    });
-  }
-  if (selBoldBtn) {
-    selBoldBtn.addEventListener("click", function (e) {
-      e.preventDefault();
-      restoreSelection();
-      document.execCommand("bold", false, null);
-      saveCurrentPage();
-    });
-  }
-  let currentFontSizeLevel = 3;
-  if (selSizeUpBtn) {
-    selSizeUpBtn.addEventListener("click", function (e) {
-      e.preventDefault();
-      restoreSelection();
-      currentFontSizeLevel = Math.min(7, currentFontSizeLevel + 1);
-      document.execCommand("fontSize", false, String(currentFontSizeLevel));
-      saveCurrentPage();
-    });
-  }
-  if (selSizeDownBtn) {
-    selSizeDownBtn.addEventListener("click", function (e) {
-      e.preventDefault();
-      restoreSelection();
-      currentFontSizeLevel = Math.max(1, currentFontSizeLevel - 1);
-      document.execCommand("fontSize", false, String(currentFontSizeLevel));
-      saveCurrentPage();
-    });
-  }
-  document.querySelectorAll(".sel-color-dot").forEach(function (dot) {
-    dot.addEventListener("click", function (e) {
-      e.preventDefault();
-      const col = dot.getAttribute("data-color");
-      restoreSelection();
-      document.execCommand("foreColor", false, col);
-      saveCurrentPage();
-    });
-  });
-  if (selCustomColor) {
-    selCustomColor.addEventListener("input", function () {
-      restoreSelection();
-      document.execCommand("foreColor", false, selCustomColor.value);
-      saveCurrentPage();
-    });
-  }
-  if (selRemBtn) {
-    selRemBtn.addEventListener("click", function (e) {
-      e.preventDefault();
-      e.stopPropagation();
-      const titleText = savedSelectedText || "";
-      hideSelPopup();
-      toolsDrawer.classList.remove("calendar-focus");
-      toolsDrawer.classList.add("open", "reminders-focus");
-      [panelEntries, panelCalendar, panelTheme, panelDrive].forEach(function (p) { if (p) p.classList.remove("open"); });
-      panelReminders.classList.add("open");
-      remAddBox.classList.add("open");
-      renderTagsAndReminders();
-      if (remTitleInput) remTitleInput.value = titleText;
-      if (remDateInput) remDateInput.value = currentDate;
-      if (remNotifyBar) remNotifyBar.checked = true;
-      requestNotificationPermissionIfNeeded();
-      if (remTitleInput) remTitleInput.focus();
-    });
-  }
-
-  // Open specific date when launched from a notification URL (?date=YYYY-MM-DD)
   try {
     const params = new URLSearchParams(window.location.search);
     const paramDate = params.get("date");
