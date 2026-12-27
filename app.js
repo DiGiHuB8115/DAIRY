@@ -479,6 +479,7 @@
     remActionModal.classList.remove("open"); remActionTargetId = null;
     updateReminderHeaderIndicator(currentDate);
     if (panelReminders && panelReminders.classList.contains("open")) renderTagsAndReminders();
+    if (panelCalendar && panelCalendar.classList.contains("open")) renderCalendar();
     if (remEditNotifyBar && remEditNotifyBar.checked) { requestNotificationPermissionIfNeeded(); setTimeout(triggerMobileReminderNotifications, 400); }
     statusText.textContent = "Reminder updated";
   });
@@ -491,6 +492,7 @@
     saveJSON(REM_KEY, reminders);
     updateReminderHeaderIndicator(currentDate);
     if (panelReminders && panelReminders.classList.contains("open")) renderTagsAndReminders();
+    if (panelCalendar && panelCalendar.classList.contains("open")) renderCalendar();
     statusText.textContent = "Reminder deleted";
   });
 
@@ -674,7 +676,7 @@
   }
   function saveCurrentPage() {
     const existing = ensurePageObj(currentDate); existing.text = getEditorText(); existing.html = getEditorHtml(); existing.updatedAt = Date.now();
-    if (!existing.text.trim() && !existing.voices.length && !existing.images.length && !(existing.freeTexts && existing.freeTexts.length)) delete pages[currentDate];
+    if (!pageHasRealContent(existing)) delete pages[currentDate];
     if (saveJSON(STORAGE_KEY, pages)) saveState.textContent = "Saved";
     updateWordCount();
   }
@@ -981,7 +983,37 @@
   btnCalendar.addEventListener("click", function () { openSubPanel(panelCalendar, false); renderCalendar(); });
   document.getElementById("calPrevBtn").addEventListener("click", function () { calCursor.setMonth(calCursor.getMonth() - 1); renderCalendar(); });
   document.getElementById("calNextBtn").addEventListener("click", function () { calCursor.setMonth(calCursor.getMonth() + 1); renderCalendar(); });
+  
+  function pageHasRealContent(p) {
+    if (!p || typeof p !== "object") return false;
+    const plainText = String(p.text || "").replace(/[\u200B\u00A0\s]+/g, "");
+    const htmlStripped = String(p.html || "")
+      .replace(/<span[^>]*class=["']?inline-rem-bell[^>]*>[\s\S]*?<\/span>/gi, "")
+      .replace(/<br\s*\/?>/gi, "")
+      .replace(/<[^>]*>/g, "")
+      .replace(/[\u200B\u00A0\s]+/g, "");
+    const hasText = plainText.length > 0 || htmlStripped.length > 0;
+    const hasImages = Array.isArray(p.images) && p.images.some(function (im) { return im && im.src; });
+    const hasVoices = Array.isArray(p.voices) && p.voices.some(function (v) { return v && v.dataUrl; });
+    const hasFreeTexts = Array.isArray(p.freeTexts) && p.freeTexts.some(function (ft) {
+      return ft && String(ft.text || "").replace(/[\u200B\u00A0\s]+/g, "").length > 0;
+    });
+    return hasText || hasImages || hasVoices || hasFreeTexts;
+  }
+
+  function pruneEmptyPages() {
+    let changed = false;
+    Object.keys(pages).forEach(function (ds) {
+      if (!pageHasRealContent(pages[ds])) {
+        delete pages[ds];
+        changed = true;
+      }
+    });
+    if (changed) saveJSON(STORAGE_KEY, pages);
+  }
+
   function renderCalendar() {
+    pruneEmptyPages();
     const y = calCursor.getFullYear(), m = calCursor.getMonth();
     const todayStr = getTodayStr();
     calMonthTitle.textContent = new Date(y, m, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" });
@@ -994,9 +1026,9 @@
       const dtObj = parseDateLocal(ds);
       const btn = document.createElement("button"); btn.type = "button"; btn.className = "cal-day";
       const p = pages[ds];
-      const hasEntry = !!(p && ((p.text && p.text.trim()) || (p.images && p.images.length) || (p.voices && p.voices.length)));
+      const hasEntry = pageHasRealContent(p);
       const hasRem = reminders.some(function (r) {
-        if (!r.date) return false;
+        if (!r || !r.date || !String(r.title || "").trim()) return false;
         if (r.date === ds) return true;
         if (isYearlyReminder(r)) { const rDt = parseDateLocal(r.date); return rDt.getMonth() === dtObj.getMonth() && rDt.getDate() === dtObj.getDate(); }
         return false;
@@ -1396,14 +1428,15 @@
   btnAllEntries.addEventListener("click", function () { openSubPanel(panelEntries, false); renderAllEntries(); });
   function renderAllEntries() {
     entriesContainer.innerHTML = "";
-    const dates = Object.keys(pages).filter(function (d) { const p = pages[d]; return p && ((p.text && p.text.trim()) || (p.voices && p.voices.length) || (p.images && p.images.length)); }).sort().reverse();
+    pruneEmptyPages();
+    const dates = Object.keys(pages).filter(function (d) { return pageHasRealContent(pages[d]); }).sort().reverse();
     if (!dates.length) { entriesContainer.innerHTML = '<div style="font-size:0.84rem;color:var(--muted);">No entries yet.</div>'; return; }
     dates.forEach(function (d) {
       const card = document.createElement("div"); card.className = "entry-list-card"; const head = document.createElement("div"); head.className = "entry-list-head";
       const dt = document.createElement("button"); dt.type = "button"; dt.className = "entry-date-tag"; dt.textContent = d;
       dt.addEventListener("click", function () { loadPageForDate(d); toolsDrawer.classList.remove("open"); toolsDrawer.classList.remove("reminders-focus"); yearBtn.classList.remove("active"); });
       const del = document.createElement("button"); del.type = "button"; del.className = "del-btn"; del.textContent = "Delete";
-      del.addEventListener("click", function () { askYesNo("Delete Entry?", "Delete entry for " + d + "?", function () { delete pages[d]; saveJSON(STORAGE_KEY, pages); if (currentDate === d) loadPageForDate(d); renderAllEntries(); }); });
+      del.addEventListener("click", function () { askYesNo("Delete Entry?", "Delete entry for " + d + "?", function () { delete pages[d]; saveJSON(STORAGE_KEY, pages); if (currentDate === d) loadPageForDate(d); renderAllEntries(); if (panelCalendar && panelCalendar.classList.contains('open')) renderCalendar(); }); });
       head.appendChild(dt); head.appendChild(del); const body = document.createElement("div"); body.className = "entry-text-preview"; body.textContent = (pages[d].text || "").trim() || "(Media)";
       card.appendChild(head); card.appendChild(body); entriesContainer.appendChild(card);
     });
