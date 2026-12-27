@@ -1146,28 +1146,75 @@
     const range = sel.getRangeAt(0);
     if (!diaryEditor.contains(range.commonAncestorContainer)) return;
 
-    const span = document.createElement("span");
-    Object.keys(styleObj).forEach(function (k) {
-      span.style[k] = styleObj[k];
-    });
-    try {
-      const frag = range.extractContents();
-      span.appendChild(frag);
-      range.insertNode(span);
-      // Keep the newly styled span selected so user can combine Bold + Color + Size easily
+    // If selection is already strictly inside a single .diary-styled-span matching the exact text, update it directly
+    let existingSpan = null;
+    const startEl = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+    if (startEl && startEl.classList && startEl.classList.contains("diary-styled-span") && startEl === (range.endContainer.nodeType === 1 ? range.endContainer : range.endContainer.parentElement)) {
+      if (startEl.textContent.trim() === sel.toString().trim()) {
+        existingSpan = startEl;
+      }
+    }
+
+    if (existingSpan) {
+      Object.keys(styleObj).forEach(function (k) {
+        existingSpan.style[k] = styleObj[k];
+      });
       const newRange = document.createRange();
-      newRange.selectNodeContents(span);
+      newRange.selectNodeContents(existingSpan);
       sel.removeAllRanges();
       sel.addRange(newRange);
       savedSelectionRange = newRange.cloneRange();
-    } catch (e) {
+    } else {
+      const span = document.createElement("span");
+      span.className = "diary-styled-span";
+      Object.keys(styleObj).forEach(function (k) {
+        span.style[k] = styleObj[k];
+      });
       try {
-        if (styleObj.fontWeight) document.execCommand("bold", false, null);
-        if (styleObj.color) document.execCommand("foreColor", false, styleObj.color);
-      } catch (err) {}
+        const frag = range.extractContents();
+        span.appendChild(frag);
+        range.insertNode(span);
+        // Ensure a normal default text break exists after the styled span so typing elsewhere stays default font
+        const nextNode = span.nextSibling;
+        if (!nextNode || (nextNode.nodeType === 3 && nextNode.nodeValue === "")) {
+          const resetNode = document.createTextNode("\u200B");
+          span.parentNode.insertBefore(resetNode, span.nextSibling);
+        }
+        const newRange = document.createRange();
+        newRange.selectNodeContents(span);
+        sel.removeAllRanges();
+        sel.addRange(newRange);
+        savedSelectionRange = newRange.cloneRange();
+      } catch (e) {
+        try {
+          if (styleObj.fontWeight) document.execCommand("bold", false, null);
+          if (styleObj.color) document.execCommand("foreColor", false, styleObj.color);
+        } catch (err) {}
+      }
     }
     saveCurrentPage();
   }
+
+  // Pressing Enter in diaryEditor always resets formatting on the new line to default font
+  diaryEditor.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") {
+      setTimeout(function () {
+        const sel = window.getSelection();
+        if (!sel || sel.rangeCount === 0) return;
+        const container = sel.getRangeAt(0).startContainer;
+        const parentEl = container.nodeType === 1 ? container : container.parentElement;
+        if (parentEl && parentEl.classList && parentEl.classList.contains("diary-styled-span")) {
+          const after = document.createTextNode("\u200B");
+          parentEl.parentNode.insertBefore(after, parentEl.nextSibling);
+          const nr = document.createRange();
+          nr.setStart(after, 1);
+          nr.collapse(true);
+          sel.removeAllRanges();
+          sel.addRange(nr);
+        }
+      }, 0);
+    }
+  });
 
   // Prevent toolbar buttons from stealing focus & clearing the text selection
   if (selPopup) {
