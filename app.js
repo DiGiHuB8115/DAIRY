@@ -1195,6 +1195,14 @@
     saveCurrentPage();
   }
 
+  // Ensure clicking outside a styled span resets typing to default font
+  diaryEditor.addEventListener("input", function () {
+    // Keep styled spans strictly inline and clean
+    diaryEditor.querySelectorAll("span.diary-styled-span").forEach(function (sp) {
+      if (!sp.textContent) sp.remove();
+    });
+  });
+
   // Pressing Enter in diaryEditor always resets formatting on the new line to default font
   diaryEditor.addEventListener("keydown", function (e) {
     if (e.key === "Enter") {
