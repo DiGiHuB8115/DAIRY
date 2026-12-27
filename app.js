@@ -1245,6 +1245,19 @@
     });
   }
 
+  function closeAllBackgroundDrawers() {
+    if (toolsDrawer) {
+      toolsDrawer.classList.remove("open", "calendar-focus", "reminders-focus");
+    }
+    [panelEntries, panelReminders, panelCalendar, panelTheme, panelDrive].forEach(function (p) {
+      if (p) p.classList.remove("open");
+    });
+    if (yearBtn) {
+      yearBtn.classList.remove("active");
+      yearBtn.setAttribute("aria-expanded", "false");
+    }
+  }
+
   // Open standalone glassmorphic Quick Reminder Popup Modal
   if (selRemBtn) {
     selRemBtn.addEventListener("click", function (e) {
@@ -1265,9 +1278,7 @@
       qrRepeatYearly.checked = false;
       qrNotifyBar.checked = true;
       hideSelPopup();
-      if (toolsDrawer) toolsDrawer.classList.remove("open", "calendar-focus", "reminders-focus");
-      [panelEntries, panelReminders, panelCalendar, panelTheme, panelDrive].forEach(function (p) { if (p) p.classList.remove("open"); });
-      if (yearBtn) { yearBtn.classList.remove("active"); yearBtn.setAttribute("aria-expanded", "false"); }
+      closeAllBackgroundDrawers();
       quickRemModal.classList.add("open");
       setTimeout(function () { if (qrTitleInput) qrTitleInput.focus(); }, 60);
     });
@@ -1275,6 +1286,7 @@
   if (qrCloseBtn) {
     qrCloseBtn.addEventListener("click", function () {
       if (quickRemModal) quickRemModal.classList.remove("open");
+      closeAllBackgroundDrawers();
     });
   }
 
@@ -1330,8 +1342,7 @@
       }
       updateReminderHeaderIndicator(currentDate);
       if (quickRemModal) quickRemModal.classList.remove("open");
-      if (toolsDrawer) toolsDrawer.classList.remove("open", "calendar-focus", "reminders-focus");
-      [panelEntries, panelReminders, panelCalendar, panelTheme, panelDrive].forEach(function (p) { if (p) p.classList.remove("open"); });
+      closeAllBackgroundDrawers();
       statusText.textContent = "Reminder saved";
     });
   }
