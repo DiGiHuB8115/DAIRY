@@ -1154,6 +1154,57 @@
   let savedSelectionRange = null;
   let savedSelectedText = "";
   let currentFontSizePx = 16;
+  const selLiveState = document.getElementById("selLiveState");
+  const selSizeBadge = document.getElementById("selSizeBadge");
+
+  function syncToolbarStatesFromSelection() {
+    const sel = window.getSelection();
+    let isBold = false;
+    let activeColor = "";
+    let sizePx = currentFontSizePx;
+
+    if (sel && sel.rangeCount > 0) {
+      const range = sel.getRangeAt(0);
+      const container = range.commonAncestorContainer;
+      const el = container.nodeType === 1 ? container : container.parentElement;
+      const styledSpan = el && el.closest ? el.closest(".diary-styled-span") : null;
+      if (styledSpan) {
+        const cs = getComputedStyle(styledSpan);
+        const fw = parseInt(cs.fontWeight, 10) || (cs.fontWeight === "bold" ? 700 : 400);
+        isBold = fw >= 600;
+        const parsedSize = parseFloat(cs.fontSize);
+        if (!isNaN(parsedSize)) sizePx = Math.round(parsedSize);
+        if (styledSpan.style.color) activeColor = styledSpan.style.color.toLowerCase();
+      }
+    }
+
+    if (selBoldBtn) {
+      selBoldBtn.classList.toggle("is-on", isBold);
+      selBoldBtn.setAttribute("aria-pressed", String(isBold));
+    }
+    if (selSizeBadge) selSizeBadge.textContent = sizePx + "px";
+
+    document.querySelectorAll(".sel-color-dot").forEach(function (dot) {
+      const c = (dot.getAttribute("data-color") || "").toLowerCase();
+      const isMatch = activeColor && (c === activeColor || rgbToHexMatch(activeColor, c));
+      dot.classList.toggle("active", !!isMatch);
+    });
+
+    if (selLiveState) {
+      const parts = [];
+      if (isBold) parts.push("Bold ON");
+      parts.push(sizePx + "px");
+      if (activeColor) parts.push("Color");
+      selLiveState.textContent = parts.length ? parts.join(" • ") : "Default";
+    }
+  }
+
+  function rgbToHexMatch(rgbStr, hexStr) {
+    const m = rgbStr.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/i);
+    if (!m) return false;
+    const hex = "#" + [m[1], m[2], m[3]].map(function (n) { return Number(n).toString(16).padStart(2, "0"); }).join("");
+    return hex.toLowerCase() === hexStr.toLowerCase();
+  }
 
   function captureSelection() {
     const sel = window.getSelection();
@@ -1165,6 +1216,7 @@
     savedSelectionRange = range.cloneRange();
     savedSelectedText = text;
     if (selPopup) selPopup.classList.add("open");
+    syncToolbarStatesFromSelection();
   }
   function restoreSelection() {
     if (!savedSelectionRange) return false;
@@ -1288,8 +1340,10 @@
     selBoldBtn.addEventListener("click", function (e) {
       e.preventDefault();
       e.stopPropagation();
-      applyInlineStyleToSelection({ fontWeight: "700" });
-      statusText.textContent = "Bold applied";
+      const currentlyOn = selBoldBtn && selBoldBtn.classList.contains("is-on");
+      applyInlineStyleToSelection({ fontWeight: currentlyOn ? "400" : "700" });
+      syncToolbarStatesFromSelection();
+      statusText.textContent = currentlyOn ? "Bold OFF" : "Bold ON";
     });
   }
   if (selSizeUpBtn) {
@@ -1298,6 +1352,7 @@
       e.stopPropagation();
       currentFontSizePx = Math.min(34, currentFontSizePx + 3);
       applyInlineStyleToSelection({ fontSize: currentFontSizePx + "px" });
+      syncToolbarStatesFromSelection();
       statusText.textContent = "Font size: " + currentFontSizePx + "px";
     });
   }
@@ -1307,6 +1362,7 @@
       e.stopPropagation();
       currentFontSizePx = Math.max(12, currentFontSizePx - 3);
       applyInlineStyleToSelection({ fontSize: currentFontSizePx + "px" });
+      syncToolbarStatesFromSelection();
       statusText.textContent = "Font size: " + currentFontSizePx + "px";
     });
   }
@@ -1316,6 +1372,7 @@
       e.stopPropagation();
       const col = dot.getAttribute("data-color");
       applyInlineStyleToSelection({ color: col });
+      syncToolbarStatesFromSelection();
       statusText.textContent = "Color applied";
     });
   });

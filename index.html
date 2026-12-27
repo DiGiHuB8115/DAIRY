@@ -234,10 +234,106 @@
     .sel-icon-btn.bell-btn { background: linear-gradient(145deg, #f59e0b, #b45309); }
     .sel-icon-btn.close-btn { background: rgba(100,116,139,0.25); color: var(--ink); padding: 7px 10px; box-shadow: none; }
     .sel-icon-btn svg { width: 17px; height: 17px; fill: currentColor; }
-    .sel-font-panel { display: none; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; padding-top: 6px; border-top: 1px dashed var(--rule); width: 100%; }
+    .sel-font-panel { display: none; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; padding-top: 8px; border-top: 1px dashed var(--rule); width: 100%; }
     .sel-font-panel.open { display: flex; }
-    .sel-fmt-btn { min-width: 34px; height: 32px; padding: 0 9px; border-radius: 9px; border: 1px solid var(--rule); background: var(--paper); color: var(--ink); font: inherit; font-size: 0.82rem; font-weight: 700; cursor: pointer; }
-    .sel-color-dot { width: 24px; height: 24px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.9); box-shadow: 0 2px 6px rgba(0,0,0,0.22); cursor: pointer; }
+    .sel-fmt-btn {
+      position: relative;
+      min-width: 44px;
+      height: 36px;
+      padding: 0 10px;
+      border-radius: 11px;
+      border: 1px solid rgba(255,255,255,0.85);
+      background: linear-gradient(160deg, #ffffff, #e6ecf2);
+      color: var(--ink);
+      font: inherit;
+      font-size: 0.82rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      box-shadow: 0 5px 10px rgba(15,23,42,0.14), inset 0 2px 2px rgba(255,255,255,0.95), inset 0 -2px 4px rgba(0,0,0,0.08);
+      transition: transform 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
+    }
+    .sel-fmt-btn:active { transform: translateY(2px) scale(0.96); }
+    .sel-fmt-btn.is-on {
+      background: linear-gradient(145deg, #2563eb, #1d4ed8);
+      color: #ffffff;
+      border-color: rgba(255,255,255,0.95);
+      box-shadow: 0 0 14px rgba(37,99,235,0.48), inset 0 2px 4px rgba(0,0,0,0.22);
+      transform: translateY(1px);
+    }
+    .sel-fmt-btn.is-on::after {
+      content: "ON";
+      position: absolute;
+      top: -6px;
+      right: -4px;
+      font-size: 0.55rem;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      padding: 1px 4px;
+      border-radius: 999px;
+      background: #10b981;
+      color: #fff;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.25);
+    }
+    .sel-size-badge {
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: var(--accent);
+      background: rgba(255,255,255,0.75);
+      border: 1px solid var(--rule);
+      border-radius: 8px;
+      padding: 2px 7px;
+      min-width: 44px;
+      text-align: center;
+    }
+    .sel-color-dot {
+      position: relative;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.95);
+      box-shadow: 0 4px 8px rgba(0,0,0,0.22), inset 0 2px 3px rgba(255,255,255,0.45);
+      cursor: pointer;
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+    }
+    .sel-color-dot.active {
+      transform: scale(1.22);
+      box-shadow: 0 0 0 2.5px #1e1c19, 0 0 14px rgba(37,99,235,0.65);
+    }
+    .sel-color-dot.active::after {
+      content: "✓";
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-size: 0.75rem;
+      font-weight: 900;
+      text-shadow: 0 1px 2px rgba(0,0,0,0.65);
+    }
+    .sel-live-status {
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--muted);
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.65);
+      border: 1px solid var(--rule);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .sel-live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #10b981;
+      box-shadow: 0 0 8px #10b981;
+    }
 
     .inline-rem-bell { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin-left: 4px; vertical-align: middle; cursor: pointer; user-select: none; transform-origin: top center; animation: bellSwing 1.8s ease-in-out infinite; background: transparent; border: none; padding: 0; }
     .inline-rem-bell svg { width: 18px; height: 18px; fill: #f59e0b; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.3)); pointer-events: none; }
@@ -503,8 +599,10 @@
       <button type="button" id="selCloseBtn" class="sel-icon-btn close-btn" title="Close">✕</button>
     </div>
     <div id="selFontPanel" class="sel-font-panel">
+      <div class="sel-live-status"><span class="sel-live-dot"></span><span id="selLiveState">Default</span></div>
       <button type="button" id="selBoldBtn" class="sel-fmt-btn" title="Bold"><strong>B</strong></button>
       <button type="button" id="selSizeDownBtn" class="sel-fmt-btn" title="Smaller">A-</button>
+      <span id="selSizeBadge" class="sel-size-badge">16px</span>
       <button type="button" id="selSizeUpBtn" class="sel-fmt-btn" title="Larger">A+</button>
       <button type="button" class="sel-color-dot" data-color="#e11d48" style="background:#e11d48;" title="Red"></button>
       <button type="button" class="sel-color-dot" data-color="#2563eb" style="background:#2563eb;" title="Blue"></button>
@@ -516,6 +614,6 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <script src="./app.js?v=32"></script>
+  <script src="./app.js?v=33"></script>
 </body>
 </html>
