@@ -1188,10 +1188,13 @@
     if (diaryEditor.contains(range.commonAncestorContainer)) {
       savedSelectionRange = range.cloneRange();
       savedSelectedText = text;
+      if (selPopup) selPopup.classList.add("open");
     }
   });
-  diaryEditor.addEventListener("mouseup", function () { setTimeout(captureSelection, 30); });
-  diaryEditor.addEventListener("touchend", function () { setTimeout(captureSelection, 120); });
+  diaryEditor.addEventListener("mouseup", function () { captureSelection(); });
+  diaryEditor.addEventListener("click", function () { captureSelection(); });
+  diaryEditor.addEventListener("dblclick", function () { captureSelection(); });
+  diaryEditor.addEventListener("touchend", function () { setTimeout(captureSelection, 30); });
 
   if (selCloseBtn) selCloseBtn.addEventListener("click", function () { hideSelPopup(); });
   if (selFontToggleBtn && selFontPanel) {
@@ -1262,6 +1265,9 @@
       qrRepeatYearly.checked = false;
       qrNotifyBar.checked = true;
       hideSelPopup();
+      if (toolsDrawer) toolsDrawer.classList.remove("open", "calendar-focus", "reminders-focus");
+      [panelEntries, panelReminders, panelCalendar, panelTheme, panelDrive].forEach(function (p) { if (p) p.classList.remove("open"); });
+      if (yearBtn) { yearBtn.classList.remove("active"); yearBtn.setAttribute("aria-expanded", "false"); }
       quickRemModal.classList.add("open");
       setTimeout(function () { if (qrTitleInput) qrTitleInput.focus(); }, 60);
     });
@@ -1324,7 +1330,9 @@
       }
       updateReminderHeaderIndicator(currentDate);
       if (quickRemModal) quickRemModal.classList.remove("open");
-      statusText.textContent = "Reminder added with bell";
+      if (toolsDrawer) toolsDrawer.classList.remove("open", "calendar-focus", "reminders-focus");
+      [panelEntries, panelReminders, panelCalendar, panelTheme, panelDrive].forEach(function (p) { if (p) p.classList.remove("open"); });
+      statusText.textContent = "Reminder saved";
     });
   }
 
@@ -1659,8 +1667,10 @@
       savedSelectedText = sel.toString().trim();
     }
   });
-  diaryEditor.addEventListener("mouseup", function () { setTimeout(captureSelection, 30); });
-  diaryEditor.addEventListener("touchend", function () { setTimeout(captureSelection, 120); });
+  diaryEditor.addEventListener("mouseup", function () { captureSelection(); });
+  diaryEditor.addEventListener("click", function () { captureSelection(); });
+  diaryEditor.addEventListener("dblclick", function () { captureSelection(); });
+  diaryEditor.addEventListener("touchend", function () { setTimeout(captureSelection, 30); });
 
   if (selCloseBtn) selCloseBtn.addEventListener("click", function () { hideSelPopup(); });
   if (selFontToggleBtn && selFontPanel) {
