@@ -486,6 +486,8 @@
     const targetId = remActionTargetId;
     remActionModal.classList.remove("open"); remActionTargetId = null;
     reminders = reminders.filter(function (item) { return item.id !== targetId; });
+    diaryEditor.querySelectorAll('.inline-rem-bell[data-rem-id="' + String(targetId) + '"]').forEach(function (el) { el.remove(); });
+    saveCurrentPage();
     saveJSON(REM_KEY, reminders);
     updateReminderHeaderIndicator(currentDate);
     if (panelReminders && panelReminders.classList.contains("open")) renderTagsAndReminders();
@@ -1084,7 +1086,7 @@
   }
 
 
-  // Text Selection Floating Popup (Font Bold/Color/Size + Add to Reminder)
+  // Text Selection Floating Popup (Reliable Bold/Color/Size + Glass Quick Reminder Modal + Inline Swinging Bell)
   const selPopup = document.getElementById("selPopup");
   const selFontToggleBtn = document.getElementById("selFontToggleBtn");
   const selFontPanel = document.getElementById("selFontPanel");
@@ -1094,8 +1096,22 @@
   const selSizeUpBtn = document.getElementById("selSizeUpBtn");
   const selSizeDownBtn = document.getElementById("selSizeDownBtn");
   const selCustomColor = document.getElementById("selCustomColor");
+
+  const quickRemModal = document.getElementById("quickRemModal");
+  const qrTitleInput = document.getElementById("qrTitleInput");
+  const qrTagSelect = document.getElementById("qrTagSelect");
+  const qrDateInput = document.getElementById("qrDateInput");
+  const qrTimeInput = document.getElementById("qrTimeInput");
+  const qrDaysBefore = document.getElementById("qrDaysBefore");
+  const qrDisplayMode = document.getElementById("qrDisplayMode");
+  const qrRepeatYearly = document.getElementById("qrRepeatYearly");
+  const qrNotifyBar = document.getElementById("qrNotifyBar");
+  const qrSaveBtn = document.getElementById("qrSaveBtn");
+  const qrCloseBtn = document.getElementById("qrCloseBtn");
+
   let savedSelectionRange = null;
   let savedSelectedText = "";
+  let currentFontSizePx = 16;
 
   function captureSelection() {
     const sel = window.getSelection();
@@ -1109,23 +1125,69 @@
     if (selPopup) selPopup.classList.add("open");
   }
   function restoreSelection() {
-    if (!savedSelectionRange) return;
+    if (!savedSelectionRange) return false;
     const sel = window.getSelection();
     sel.removeAllRanges();
     sel.addRange(savedSelectionRange);
+    return true;
   }
   function hideSelPopup() {
     if (selPopup) selPopup.classList.remove("open");
     if (selFontPanel) selFontPanel.classList.remove("open");
   }
 
+  // Apply inline CSS span style reliably on mobile & desktop (works even where execCommand fails)
+  function applyInlineStyleToSelection(styleObj) {
+    if (!savedSelectionRange) return;
+    diaryEditor.focus();
+    restoreSelection();
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return;
+    const range = sel.getRangeAt(0);
+    if (!diaryEditor.contains(range.commonAncestorContainer)) return;
+
+    const span = document.createElement("span");
+    Object.keys(styleObj).forEach(function (k) {
+      span.style[k] = styleObj[k];
+    });
+    try {
+      const frag = range.extractContents();
+      span.appendChild(frag);
+      range.insertNode(span);
+      // Keep the newly styled span selected so user can combine Bold + Color + Size easily
+      const newRange = document.createRange();
+      newRange.selectNodeContents(span);
+      sel.removeAllRanges();
+      sel.addRange(newRange);
+      savedSelectionRange = newRange.cloneRange();
+    } catch (e) {
+      try {
+        if (styleObj.fontWeight) document.execCommand("bold", false, null);
+        if (styleObj.color) document.execCommand("foreColor", false, styleObj.color);
+      } catch (err) {}
+    }
+    saveCurrentPage();
+  }
+
+  // Prevent toolbar buttons from stealing focus & clearing the text selection
+  if (selPopup) {
+    selPopup.addEventListener("mousedown", function (e) {
+      if (e.target.tagName !== "INPUT") e.preventDefault();
+    });
+    selPopup.addEventListener("touchstart", function (e) {
+      if (e.target.tagName !== "INPUT") e.stopPropagation();
+    }, { passive: true });
+  }
+
   document.addEventListener("selectionchange", function () {
     const sel = window.getSelection();
-    if (!sel || !sel.toString().trim()) return;
+    if (!sel || sel.rangeCount === 0) return;
+    const text = sel.toString().trim();
+    if (!text) return;
     const range = sel.getRangeAt(0);
     if (diaryEditor.contains(range.commonAncestorContainer)) {
       savedSelectionRange = range.cloneRange();
-      savedSelectedText = sel.toString().trim();
+      savedSelectedText = text;
     }
   });
   diaryEditor.addEventListener("mouseup", function () { setTimeout(captureSelection, 30); });
@@ -1142,65 +1204,147 @@
   if (selBoldBtn) {
     selBoldBtn.addEventListener("click", function (e) {
       e.preventDefault();
-      restoreSelection();
-      document.execCommand("bold", false, null);
-      saveCurrentPage();
+      e.stopPropagation();
+      applyInlineStyleToSelection({ fontWeight: "700" });
+      statusText.textContent = "Bold applied";
     });
   }
-  let currentFontSizeLevel = 3;
   if (selSizeUpBtn) {
     selSizeUpBtn.addEventListener("click", function (e) {
       e.preventDefault();
-      restoreSelection();
-      currentFontSizeLevel = Math.min(7, currentFontSizeLevel + 1);
-      document.execCommand("fontSize", false, String(currentFontSizeLevel));
-      saveCurrentPage();
+      e.stopPropagation();
+      currentFontSizePx = Math.min(34, currentFontSizePx + 3);
+      applyInlineStyleToSelection({ fontSize: currentFontSizePx + "px" });
+      statusText.textContent = "Font size: " + currentFontSizePx + "px";
     });
   }
   if (selSizeDownBtn) {
     selSizeDownBtn.addEventListener("click", function (e) {
       e.preventDefault();
-      restoreSelection();
-      currentFontSizeLevel = Math.max(1, currentFontSizeLevel - 1);
-      document.execCommand("fontSize", false, String(currentFontSizeLevel));
-      saveCurrentPage();
+      e.stopPropagation();
+      currentFontSizePx = Math.max(12, currentFontSizePx - 3);
+      applyInlineStyleToSelection({ fontSize: currentFontSizePx + "px" });
+      statusText.textContent = "Font size: " + currentFontSizePx + "px";
     });
   }
   document.querySelectorAll(".sel-color-dot").forEach(function (dot) {
     dot.addEventListener("click", function (e) {
       e.preventDefault();
+      e.stopPropagation();
       const col = dot.getAttribute("data-color");
-      restoreSelection();
-      document.execCommand("foreColor", false, col);
-      saveCurrentPage();
+      applyInlineStyleToSelection({ color: col });
+      statusText.textContent = "Color applied";
     });
   });
   if (selCustomColor) {
     selCustomColor.addEventListener("input", function () {
-      restoreSelection();
-      document.execCommand("foreColor", false, selCustomColor.value);
-      saveCurrentPage();
+      applyInlineStyleToSelection({ color: selCustomColor.value });
     });
   }
+
+  // Open standalone glassmorphic Quick Reminder Popup Modal
   if (selRemBtn) {
     selRemBtn.addEventListener("click", function (e) {
       e.preventDefault();
       e.stopPropagation();
-      const titleText = savedSelectedText || "";
+      if (!quickRemModal) return;
+      qrTagSelect.innerHTML = "";
+      tags.forEach(function (t) {
+        const opt = document.createElement("option");
+        opt.value = t; opt.textContent = t;
+        qrTagSelect.appendChild(opt);
+      });
+      qrTitleInput.value = savedSelectedText || "";
+      qrDateInput.value = currentDate;
+      qrTimeInput.value = "09:00";
+      qrDaysBefore.value = "2";
+      qrDisplayMode.value = "bell";
+      qrRepeatYearly.checked = false;
+      qrNotifyBar.checked = true;
       hideSelPopup();
-      toolsDrawer.classList.remove("calendar-focus");
-      toolsDrawer.classList.add("open", "reminders-focus");
-      [panelEntries, panelCalendar, panelTheme, panelDrive].forEach(function (p) { if (p) p.classList.remove("open"); });
-      panelReminders.classList.add("open");
-      remAddBox.classList.add("open");
-      renderTagsAndReminders();
-      if (remTitleInput) remTitleInput.value = titleText;
-      if (remDateInput) remDateInput.value = currentDate;
-      if (remNotifyBar) remNotifyBar.checked = true;
-      requestNotificationPermissionIfNeeded();
-      if (remTitleInput) remTitleInput.focus();
+      quickRemModal.classList.add("open");
+      setTimeout(function () { if (qrTitleInput) qrTitleInput.focus(); }, 60);
     });
   }
+  if (qrCloseBtn) {
+    qrCloseBtn.addEventListener("click", function () {
+      if (quickRemModal) quickRemModal.classList.remove("open");
+    });
+  }
+
+  // Insert swinging bell right next to the selected word/line
+  function insertInlineReminderBell(remId) {
+    if (!savedSelectionRange) return;
+    const bellSpan = document.createElement("span");
+    bellSpan.className = "inline-rem-bell";
+    bellSpan.setAttribute("data-rem-id", String(remId));
+    bellSpan.setAttribute("contenteditable", "false");
+    bellSpan.title = "Reminder — tap to Edit / Delete / Close";
+    bellSpan.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 22a2.2 2.2 0 0 0 2.2-2h-4.4a2.2 2.2 0 0 0 2.2 2zm6.5-6v-5c0-3.1-1.6-5.7-4.5-6.3V4a2 2 0 1 0-4 0v.7C7.1 5.3 5.5 7.9 5.5 11v5L3.5 18v1h17v-1l-2-2z"/></svg>';
+    try {
+      const endRange = savedSelectionRange.cloneRange();
+      endRange.collapse(false);
+      endRange.insertNode(bellSpan);
+    } catch (e) {
+      diaryEditor.appendChild(bellSpan);
+    }
+    saveCurrentPage();
+  }
+
+  if (qrSaveBtn) {
+    qrSaveBtn.addEventListener("click", function () {
+      const title = (qrTitleInput.value || "").trim();
+      if (!title) return;
+      const newId = Date.now();
+      const tag = qrTagSelect.value || "Meeting";
+      const date = qrDateInput.value || currentDate;
+      const timeVal = qrTimeInput.value || "09:00";
+      const daysBeforeVal = Math.max(0, Math.min(365, parseInt(qrDaysBefore.value || "2", 10)));
+      const modeVal = qrDisplayMode.value || "bell";
+      const repeatYearlyVal = !!qrRepeatYearly.checked;
+      const notifyBarVal = !!qrNotifyBar.checked;
+
+      reminders.unshift({
+        id: newId,
+        tag: tag,
+        date: date,
+        time: timeVal,
+        title: title,
+        phone: "",
+        daysBefore: daysBeforeVal,
+        displayMode: modeVal,
+        repeatYearly: repeatYearlyVal,
+        notifyBar: notifyBarVal
+      });
+      saveJSON(REM_KEY, reminders);
+      insertInlineReminderBell(newId);
+      if (notifyBarVal) {
+        requestNotificationPermissionIfNeeded();
+        setTimeout(triggerMobileReminderNotifications, 400);
+      }
+      updateReminderHeaderIndicator(currentDate);
+      if (quickRemModal) quickRemModal.classList.remove("open");
+      statusText.textContent = "Reminder added with bell";
+    });
+  }
+
+  // Tap inline swinging bell in diary editor -> Edit / Delete / Cancel (Close) modal
+  diaryEditor.addEventListener("click", function (e) {
+    const bell = e.target.closest(".inline-rem-bell");
+    if (!bell) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const remId = bell.getAttribute("data-rem-id");
+    const rem = reminders.find(function (item) { return String(item.id) === String(remId); });
+    if (rem) {
+      openReminderManageModal(rem, false);
+    } else {
+      askYesNo("Remove Bell?", "This reminder was deleted. Remove this bell icon?", function () {
+        bell.remove();
+        saveCurrentPage();
+      });
+    }
+  });
 
   // Open specific date when launched from a notification URL (?date=YYYY-MM-DD)
   try {
