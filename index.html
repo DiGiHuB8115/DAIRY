@@ -223,6 +223,21 @@
       100% { box-shadow: var(--shadow), inset 0 0 0 rgba(52, 211, 153, 0); }
     }
     .diary-sheet.today-flash { animation: sideLightShimmer 0.72s ease-out; }
+
+    #diaryEditor:empty::before { content: attr(data-placeholder); color: var(--muted); opacity: 0.55; pointer-events: none; display: block; }
+    .sel-popup { display: none; position: fixed; z-index: 95; left: 50%; transform: translateX(-50%); bottom: 68px; background: linear-gradient(155deg, rgba(255,255,255,0.96), rgba(235,244,240,0.92)); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border: 1.5px solid rgba(255,255,255,0.95); border-radius: 18px; padding: 8px 10px; box-shadow: 0 14px 36px rgba(15, 23, 42, 0.28), inset 0 2px 3px rgba(255,255,255,0.95); align-items: center; gap: 8px; }
+    body.dark .sel-popup { background: linear-gradient(155deg, rgba(31,38,36,0.96), rgba(20,24,23,0.94)); border-color: rgba(255,255,255,0.18); color: var(--ink); }
+    .sel-popup.open { display: flex; flex-direction: column; animation: slideDown 0.16s ease-out; }
+    .sel-popup-row { display: flex; align-items: center; gap: 8px; }
+    .sel-icon-btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.8); font: inherit; font-size: 0.8rem; font-weight: 700; cursor: pointer; color: #fff; box-shadow: 0 5px 12px rgba(0,0,0,0.2); }
+    .sel-icon-btn.font-btn { background: linear-gradient(145deg, #2563eb, #1d4ed8); }
+    .sel-icon-btn.bell-btn { background: linear-gradient(145deg, #f59e0b, #b45309); }
+    .sel-icon-btn.close-btn { background: rgba(100,116,139,0.25); color: var(--ink); padding: 7px 10px; box-shadow: none; }
+    .sel-icon-btn svg { width: 17px; height: 17px; fill: currentColor; }
+    .sel-font-panel { display: none; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; padding-top: 6px; border-top: 1px dashed var(--rule); width: 100%; }
+    .sel-font-panel.open { display: flex; }
+    .sel-fmt-btn { min-width: 34px; height: 32px; padding: 0 9px; border-radius: 9px; border: 1px solid var(--rule); background: var(--paper); color: var(--ink); font: inherit; font-size: 0.82rem; font-weight: 700; cursor: pointer; }
+    .sel-color-dot { width: 24px; height: 24px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.9); box-shadow: 0 2px 6px rgba(0,0,0,0.22); cursor: pointer; }
   </style>
 </head>
 <body>
@@ -307,6 +322,7 @@
             <div class="form-row">
               <select id="remTagSelect" class="panel-select"></select>
               <input type="date" id="remDateInput" class="panel-input" />
+              <input type="time" id="remTimeInput" class="panel-input" value="09:00" title="Reminder Time" />
             </div>
             <div class="form-row">
               <input type="number" id="remDaysBefore" class="panel-input" min="0" max="365" value="2" placeholder="Countdown days before" />
@@ -334,7 +350,7 @@
     </section>
     <div id="pageBody" class="page-body">
       <div id="imageLayer" class="image-layer"></div>
-      <textarea id="diaryEditor" placeholder="Tap here to start writing..." aria-label="Diary writing page"></textarea>
+      <div id="diaryEditor" contenteditable="true" data-placeholder="Tap here to start writing..." aria-label="Diary writing page"></div>
       <div id="pageVoices" class="page-voices"></div>
     </div>
     <footer class="sheet-footer"><span id="saveState">Auto-saved</span><span id="backupInfo">Backup: —</span></footer>
@@ -403,7 +419,34 @@
     </div>
   </div>
 
+
+  <!-- Text Selection Floating Popup: Font Style & Reminder Bell -->
+  <div id="selPopup" class="sel-popup" role="toolbar" aria-label="Text formatting and reminder">
+    <div class="sel-popup-row">
+      <button type="button" id="selFontToggleBtn" class="sel-icon-btn font-btn" title="Font style">
+        <span style="font-family:Georgia,serif;font-size:1rem;font-weight:900;">A</span>
+        <span>Font</span>
+      </button>
+      <button type="button" id="selRemBtn" class="sel-icon-btn bell-btn" title="Add to Reminder">
+        <svg viewBox="0 0 24 24"><path d="M12 22a2.2 2.2 0 0 0 2.2-2h-4.4a2.2 2.2 0 0 0 2.2 2zm6.5-6v-5c0-3.1-1.6-5.7-4.5-6.3V4a2 2 0 1 0-4 0v.7C7.1 5.3 5.5 7.9 5.5 11v5L3.5 18v1h17v-1l-2-2z"/></svg>
+        <span>Reminder</span>
+      </button>
+      <button type="button" id="selCloseBtn" class="sel-icon-btn close-btn" title="Close">✕</button>
+    </div>
+    <div id="selFontPanel" class="sel-font-panel">
+      <button type="button" id="selBoldBtn" class="sel-fmt-btn" title="Bold"><strong>B</strong></button>
+      <button type="button" id="selSizeDownBtn" class="sel-fmt-btn" title="Smaller">A-</button>
+      <button type="button" id="selSizeUpBtn" class="sel-fmt-btn" title="Larger">A+</button>
+      <button type="button" class="sel-color-dot" data-color="#e11d48" style="background:#e11d48;" title="Red"></button>
+      <button type="button" class="sel-color-dot" data-color="#2563eb" style="background:#2563eb;" title="Blue"></button>
+      <button type="button" class="sel-color-dot" data-color="#059669" style="background:#059669;" title="Green"></button>
+      <button type="button" class="sel-color-dot" data-color="#d97706" style="background:#d97706;" title="Gold"></button>
+      <button type="button" class="sel-color-dot" data-color="#7c3aed" style="background:#7c3aed;" title="Purple"></button>
+      <input type="color" id="selCustomColor" value="#e11d48" style="width:28px;height:28px;border:none;background:transparent;cursor:pointer;" title="Custom Color" />
+    </div>
+  </div>
+
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <script src="./app.js?v=20"></script>
+  <script src="./app.js?v=21"></script>
 </body>
 </html>

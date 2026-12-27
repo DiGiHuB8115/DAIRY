@@ -1,8 +1,8 @@
-const CACHE_NAME = 'digital-diary-2027-v20';
+const CACHE_NAME = 'digital-diary-2027-v21';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
-  './app.js?v=20',
+  './app.js?v=21',
   './manifest.json',
   './icon-192.png',
   './icon-512.png'
@@ -33,12 +33,16 @@ self.addEventListener('fetch', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) ? event.notification.data.url : './index.html';
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
       for (const client of clientList) {
-        if ('focus' in client) return client.focus();
+        if ('focus' in client) {
+          if (client.navigate) client.navigate(targetUrl).catch(() => {});
+          return client.focus();
+        }
       }
-      if (clients.openWindow) return clients.openWindow('./index.html');
+      if (clients.openWindow) return clients.openWindow(targetUrl);
     })
   );
 });

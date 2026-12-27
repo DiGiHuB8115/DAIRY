@@ -56,6 +56,7 @@
   const addTagBtn = document.getElementById("addTagBtn");
   const remTagSelect = document.getElementById("remTagSelect");
   const remDateInput = document.getElementById("remDateInput");
+  const remTimeInput = document.getElementById("remTimeInput");
   const remDaysBefore = document.getElementById("remDaysBefore");
   const remDisplayMode = document.getElementById("remDisplayMode");
   const remRepeatYearly = document.getElementById("remRepeatYearly");
@@ -613,18 +614,20 @@
     updateReminderHeaderIndicator(dateStr);
   }
   function autoGrowEditor() { diaryEditor.style.height = "auto"; const minH = Math.max(window.innerHeight * 0.65, 360); diaryEditor.style.height = Math.max(diaryEditor.scrollHeight, minH) + "px"; }
-  function updateWordCount() { const t = diaryEditor.value.trim(); const c = t ? t.split(/\s+/).length : 0; wordCount.textContent = c + (c === 1 ? " word" : " words"); }
+  function getEditorText() { return (diaryEditor.innerText || diaryEditor.textContent || "").replace(/\u00a0/g, " "); }
+  function getEditorHtml() { return diaryEditor.innerHTML || ""; }
+  function updateWordCount() { const t = getEditorText().trim(); const c = t ? t.split(/\s+/).length : 0; wordCount.textContent = c + (c === 1 ? " word" : " words"); }
   function ensurePageObj(dateStr) { if (!pages[dateStr]) pages[dateStr] = { text: "", voices: [], images: [] }; if (!pages[dateStr].images) pages[dateStr].images = []; if (!pages[dateStr].voices) pages[dateStr].voices = []; return pages[dateStr]; }
   function loadPageForDate(dateStr) {
     currentDate = dateStr; pageDateInput.value = dateStr; updateHeaderDate(dateStr);
     const entry = pages[dateStr] || { text: "", voices: [], images: [] };
-    diaryEditor.value = entry.text || ""; renderVoices(entry.voices || []); renderImages(entry.images || []);
+    if (entry.html) { diaryEditor.innerHTML = entry.html; } else { diaryEditor.innerText = entry.text || ""; } renderVoices(entry.voices || []); renderImages(entry.images || []);
     updateWordCount(); autoGrowEditor();
     saveState.textContent = (entry.text || (entry.voices && entry.voices.length) || (entry.images && entry.images.length)) ? "Saved" : "New page";
     applyThemeForCurrentPage();
   }
   function saveCurrentPage() {
-    const existing = ensurePageObj(currentDate); existing.text = diaryEditor.value; existing.updatedAt = Date.now();
+    const existing = ensurePageObj(currentDate); existing.text = getEditorText(); existing.html = getEditorHtml(); existing.updatedAt = Date.now();
     if (!existing.text.trim() && !existing.voices.length && !existing.images.length) delete pages[currentDate];
     if (saveJSON(STORAGE_KEY, pages)) saveState.textContent = "Saved";
     updateWordCount();
@@ -767,7 +770,7 @@
       const tempC = document.createElement("canvas");
       const tempCtx = tempC.getContext("2d");
       tempCtx.font = "400 24px 'Noto Sans Malayalam', 'Inter', sans-serif";
-      const wrappedLines = wrapTextLines(tempCtx, diaryEditor.value || "", maxTextW);
+      const wrappedLines = wrapTextLines(tempCtx, getEditorText() || "", maxTextW);
       const textStartY = 165;
       const minLines = Math.max(wrappedLines.length, 16);
       const imgExtra = (entry.images && entry.images.length) ? entry.images.length * 280 : 0;
@@ -870,7 +873,7 @@
     const tempC = document.createElement("canvas");
     const tempCtx = tempC.getContext("2d");
     tempCtx.font = "400 24px 'Noto Sans Malayalam', 'Inter', sans-serif";
-    const wrappedLines = wrapTextLines(tempCtx, diaryEditor.value || "", maxTextW);
+    const wrappedLines = wrapTextLines(tempCtx, getEditorText() || "", maxTextW);
     const textStartY = 165;
     const minLines = Math.max(wrappedLines.length, 16);
     const imgExtra = (entry.images && entry.images.length) ? entry.images.length * 280 : 0;
@@ -1061,7 +1064,8 @@
           body: bodyText,
           icon: "./icon-192.png",
           badge: "./icon-192.png",
-          tag: "diary-rem-" + r.id
+          tag: "diary-rem-" + r.id,
+          data: { url: "./index.html?date=" + encodeURIComponent(r.date) }
         };
         if (navigator.serviceWorker && navigator.serviceWorker.ready) {
           navigator.serviceWorker.ready.then(function (reg) {
@@ -1078,6 +1082,134 @@
     });
     saveJSON(NOTIFIED_KEY, notifiedMap);
   }
+
+
+  // Text Selection Floating Popup (Font Bold/Color/Size + Add to Reminder)
+  const selPopup = document.getElementById("selPopup");
+  const selFontToggleBtn = document.getElementById("selFontToggleBtn");
+  const selFontPanel = document.getElementById("selFontPanel");
+  const selRemBtn = document.getElementById("selRemBtn");
+  const selCloseBtn = document.getElementById("selCloseBtn");
+  const selBoldBtn = document.getElementById("selBoldBtn");
+  const selSizeUpBtn = document.getElementById("selSizeUpBtn");
+  const selSizeDownBtn = document.getElementById("selSizeDownBtn");
+  const selCustomColor = document.getElementById("selCustomColor");
+  let savedSelectionRange = null;
+  let savedSelectedText = "";
+
+  function captureSelection() {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return;
+    const text = sel.toString().trim();
+    if (!text) return;
+    const range = sel.getRangeAt(0);
+    if (!diaryEditor.contains(range.commonAncestorContainer)) return;
+    savedSelectionRange = range.cloneRange();
+    savedSelectedText = text;
+    if (selPopup) selPopup.classList.add("open");
+  }
+  function restoreSelection() {
+    if (!savedSelectionRange) return;
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(savedSelectionRange);
+  }
+  function hideSelPopup() {
+    if (selPopup) selPopup.classList.remove("open");
+    if (selFontPanel) selFontPanel.classList.remove("open");
+  }
+
+  document.addEventListener("selectionchange", function () {
+    const sel = window.getSelection();
+    if (!sel || !sel.toString().trim()) return;
+    const range = sel.getRangeAt(0);
+    if (diaryEditor.contains(range.commonAncestorContainer)) {
+      savedSelectionRange = range.cloneRange();
+      savedSelectedText = sel.toString().trim();
+    }
+  });
+  diaryEditor.addEventListener("mouseup", function () { setTimeout(captureSelection, 30); });
+  diaryEditor.addEventListener("touchend", function () { setTimeout(captureSelection, 120); });
+
+  if (selCloseBtn) selCloseBtn.addEventListener("click", function () { hideSelPopup(); });
+  if (selFontToggleBtn && selFontPanel) {
+    selFontToggleBtn.addEventListener("click", function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      selFontPanel.classList.toggle("open");
+    });
+  }
+  if (selBoldBtn) {
+    selBoldBtn.addEventListener("click", function (e) {
+      e.preventDefault();
+      restoreSelection();
+      document.execCommand("bold", false, null);
+      saveCurrentPage();
+    });
+  }
+  let currentFontSizeLevel = 3;
+  if (selSizeUpBtn) {
+    selSizeUpBtn.addEventListener("click", function (e) {
+      e.preventDefault();
+      restoreSelection();
+      currentFontSizeLevel = Math.min(7, currentFontSizeLevel + 1);
+      document.execCommand("fontSize", false, String(currentFontSizeLevel));
+      saveCurrentPage();
+    });
+  }
+  if (selSizeDownBtn) {
+    selSizeDownBtn.addEventListener("click", function (e) {
+      e.preventDefault();
+      restoreSelection();
+      currentFontSizeLevel = Math.max(1, currentFontSizeLevel - 1);
+      document.execCommand("fontSize", false, String(currentFontSizeLevel));
+      saveCurrentPage();
+    });
+  }
+  document.querySelectorAll(".sel-color-dot").forEach(function (dot) {
+    dot.addEventListener("click", function (e) {
+      e.preventDefault();
+      const col = dot.getAttribute("data-color");
+      restoreSelection();
+      document.execCommand("foreColor", false, col);
+      saveCurrentPage();
+    });
+  });
+  if (selCustomColor) {
+    selCustomColor.addEventListener("input", function () {
+      restoreSelection();
+      document.execCommand("foreColor", false, selCustomColor.value);
+      saveCurrentPage();
+    });
+  }
+  if (selRemBtn) {
+    selRemBtn.addEventListener("click", function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      const titleText = savedSelectedText || "";
+      hideSelPopup();
+      toolsDrawer.classList.remove("calendar-focus");
+      toolsDrawer.classList.add("open", "reminders-focus");
+      [panelEntries, panelCalendar, panelTheme, panelDrive].forEach(function (p) { if (p) p.classList.remove("open"); });
+      panelReminders.classList.add("open");
+      remAddBox.classList.add("open");
+      renderTagsAndReminders();
+      if (remTitleInput) remTitleInput.value = titleText;
+      if (remDateInput) remDateInput.value = currentDate;
+      if (remNotifyBar) remNotifyBar.checked = true;
+      requestNotificationPermissionIfNeeded();
+      if (remTitleInput) remTitleInput.focus();
+    });
+  }
+
+  // Open specific date when launched from a notification URL (?date=YYYY-MM-DD)
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const paramDate = params.get("date");
+    if (paramDate && /^\d{4}-\d{2}-\d{2}$/.test(paramDate)) {
+      currentDate = paramDate;
+    }
+  } catch (e) {}
 
   loadPageForDate(currentDate);
   triggerMobileReminderNotifications();
@@ -1170,6 +1302,7 @@
   addRemBtn.addEventListener("click", function () {
     const title = remTitleInput.value.trim();
     const date = remDateInput.value || getTodayStr();
+    const timeVal = (remTimeInput && remTimeInput.value) ? remTimeInput.value : "09:00";
     const tag = remTagSelect.value || "Birthday";
     const daysBeforeVal = Math.max(0, Math.min(365, parseInt(remDaysBefore.value || "2", 10)));
     const modeVal = remDisplayMode.value || "bell";
@@ -1177,7 +1310,7 @@
     const notifyBarVal = remNotifyBar ? !!remNotifyBar.checked : false;
     if (!title) return;
     const phoneVal = remPhoneInput ? remPhoneInput.value.trim() : "";
-    reminders.unshift({ id: Date.now(), tag: tag, date: date, title: title, phone: phoneVal, daysBefore: daysBeforeVal, displayMode: modeVal, repeatYearly: repeatYearlyVal, notifyBar: notifyBarVal });
+    reminders.unshift({ id: Date.now(), tag: tag, date: date, time: timeVal, title: title, phone: phoneVal, daysBefore: daysBeforeVal, displayMode: modeVal, repeatYearly: repeatYearlyVal, notifyBar: notifyBarVal });
     if (notifyBarVal) { requestNotificationPermissionIfNeeded(); setTimeout(triggerMobileReminderNotifications, 400); }
     saveJSON(REM_KEY, reminders);
     remTitleInput.value = "";
@@ -1241,7 +1374,7 @@
   if (saveDriveConfigBtn) saveDriveConfigBtn.addEventListener("click", function () { driveCfg = { folderId: driveFolderIdInput.value.trim(), webhookUrl: driveWebhookInput.value.trim() }; saveJSON(DRIVE_CFG_KEY, driveCfg); statusText.textContent = "Drive settings saved"; });
   driveSyncBtn.addEventListener("click", async function () { if (!driveCfg.webhookUrl) { manualBackupBtn.click(); statusText.textContent = "Set Drive URL in Setup"; return; } try { statusText.textContent = "Uploading to Drive..."; const res = await fetch(driveCfg.webhookUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ exportedAt: new Date().toISOString(), driveFolderId: driveCfg.folderId || "", pages: pages, reminders: reminders, tags: tags }) }); statusText.textContent = res.ok ? "Uploaded to Drive" : "Drive upload failed"; } catch (e) { statusText.textContent = "Upload error — JSON saved"; manualBackupBtn.click(); } });
 
-  voiceTypeBtn.addEventListener("click", function () { if (!SpeechRecognition) { diaryEditor.focus(); return; } if (isListening && recognition) { recognition.stop(); return; } try { recognition = new SpeechRecognition(); recognition.lang = "ml-IN"; recognition.continuous = true; recognition.onstart = function () { isListening = true; voiceTypeBtn.classList.add("active-state"); statusText.textContent = "Listening..."; }; recognition.onresult = function (event) { let txt = ""; for (let i = event.resultIndex; i < event.results.length; i++) { if (event.results[i].isFinal) txt += event.results[i][0].transcript + "\n"; } if (txt) { diaryEditor.value += (diaryEditor.value && !diaryEditor.value.endsWith("\n") ? "\n" : "") + txt; autoGrowEditor(); saveCurrentPage(); } }; recognition.onend = function () { isListening = false; voiceTypeBtn.classList.remove("active-state"); statusText.textContent = "Ready"; }; recognition.start(); } catch (e) { statusText.textContent = "Voice unavailable"; } });
+  voiceTypeBtn.addEventListener("click", function () { if (!SpeechRecognition) { diaryEditor.focus(); return; } if (isListening && recognition) { recognition.stop(); return; } try { recognition = new SpeechRecognition(); recognition.lang = "ml-IN"; recognition.continuous = true; recognition.onstart = function () { isListening = true; voiceTypeBtn.classList.add("active-state"); statusText.textContent = "Listening..."; }; recognition.onresult = function (event) { let txt = ""; for (let i = event.resultIndex; i < event.results.length; i++) { if (event.results[i].isFinal) txt += event.results[i][0].transcript + "\n"; } if (txt) { const cur = getEditorText(); diaryEditor.innerText = cur + (cur && !cur.endsWith("\n") ? "\n" : "") + txt; autoGrowEditor(); saveCurrentPage(); } }; recognition.onend = function () { isListening = false; voiceTypeBtn.classList.remove("active-state"); statusText.textContent = "Ready"; }; recognition.start(); } catch (e) { statusText.textContent = "Voice unavailable"; } });
   recordAudioBtn.addEventListener("click", async function () { if (mediaRecorder && mediaRecorder.state === "recording") { mediaRecorder.stop(); return; } if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { statusText.textContent = "Needs HTTPS"; return; } try { const stream = await navigator.mediaDevices.getUserMedia({ audio: true }); audioChunks = []; mediaRecorder = new MediaRecorder(stream); recordStart = Date.now(); mediaRecorder.ondataavailable = function (e) { if (e.data.size > 0) audioChunks.push(e.data); }; mediaRecorder.onstop = function () { const sec = Math.max(1, Math.round((Date.now() - recordStart) / 1000)); const duration = Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0"); const blob = new Blob(audioChunks, { type: "audio/webm" }); const reader = new FileReader(); reader.onloadend = function () { const entry = ensurePageObj(currentDate); entry.voices.push({ dataUrl: reader.result, duration: duration, time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) }); saveJSON(STORAGE_KEY, pages); renderVoices(entry.voices); }; reader.readAsDataURL(blob); stream.getTracks().forEach(function (t) { t.stop(); }); recordAudioBtn.classList.remove("recording"); statusText.textContent = "Audio saved"; }; mediaRecorder.start(); recordAudioBtn.classList.add("recording"); statusText.textContent = "Recording..."; } catch (e) { statusText.textContent = "Mic denied"; } });
   function renderVoices(voices) { pageVoicesEl.innerHTML = ""; voices.forEach(function (v, idx) { const wrap = document.createElement("div"); wrap.className = "voice-chip"; const head = document.createElement("div"); head.className = "voice-chip-head"; const meta = document.createElement("span"); meta.textContent = "Audio • " + v.duration + " • " + v.time; const rm = document.createElement("button"); rm.type = "button"; rm.className = "del-btn"; rm.textContent = "Remove"; rm.addEventListener("click", function () { askYesNo("Remove Audio?", "Remove this voice note?", function () { voices.splice(idx, 1); saveJSON(STORAGE_KEY, pages); renderVoices(voices); }); }); head.appendChild(meta); head.appendChild(rm); const audio = document.createElement("audio"); audio.controls = true; audio.src = v.dataUrl; wrap.appendChild(head); wrap.appendChild(audio); pageVoicesEl.appendChild(wrap); }); }
 
@@ -1318,7 +1451,8 @@
           body: bodyText,
           icon: "./icon-192.png",
           badge: "./icon-192.png",
-          tag: "diary-rem-" + r.id
+          tag: "diary-rem-" + r.id,
+          data: { url: "./index.html?date=" + encodeURIComponent(r.date) }
         };
         if (navigator.serviceWorker && navigator.serviceWorker.ready) {
           navigator.serviceWorker.ready.then(function (reg) {
@@ -1335,6 +1469,134 @@
     });
     saveJSON(NOTIFIED_KEY, notifiedMap);
   }
+
+
+  // Text Selection Floating Popup (Font Bold/Color/Size + Add to Reminder)
+  const selPopup = document.getElementById("selPopup");
+  const selFontToggleBtn = document.getElementById("selFontToggleBtn");
+  const selFontPanel = document.getElementById("selFontPanel");
+  const selRemBtn = document.getElementById("selRemBtn");
+  const selCloseBtn = document.getElementById("selCloseBtn");
+  const selBoldBtn = document.getElementById("selBoldBtn");
+  const selSizeUpBtn = document.getElementById("selSizeUpBtn");
+  const selSizeDownBtn = document.getElementById("selSizeDownBtn");
+  const selCustomColor = document.getElementById("selCustomColor");
+  let savedSelectionRange = null;
+  let savedSelectedText = "";
+
+  function captureSelection() {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return;
+    const text = sel.toString().trim();
+    if (!text) return;
+    const range = sel.getRangeAt(0);
+    if (!diaryEditor.contains(range.commonAncestorContainer)) return;
+    savedSelectionRange = range.cloneRange();
+    savedSelectedText = text;
+    if (selPopup) selPopup.classList.add("open");
+  }
+  function restoreSelection() {
+    if (!savedSelectionRange) return;
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(savedSelectionRange);
+  }
+  function hideSelPopup() {
+    if (selPopup) selPopup.classList.remove("open");
+    if (selFontPanel) selFontPanel.classList.remove("open");
+  }
+
+  document.addEventListener("selectionchange", function () {
+    const sel = window.getSelection();
+    if (!sel || !sel.toString().trim()) return;
+    const range = sel.getRangeAt(0);
+    if (diaryEditor.contains(range.commonAncestorContainer)) {
+      savedSelectionRange = range.cloneRange();
+      savedSelectedText = sel.toString().trim();
+    }
+  });
+  diaryEditor.addEventListener("mouseup", function () { setTimeout(captureSelection, 30); });
+  diaryEditor.addEventListener("touchend", function () { setTimeout(captureSelection, 120); });
+
+  if (selCloseBtn) selCloseBtn.addEventListener("click", function () { hideSelPopup(); });
+  if (selFontToggleBtn && selFontPanel) {
+    selFontToggleBtn.addEventListener("click", function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      selFontPanel.classList.toggle("open");
+    });
+  }
+  if (selBoldBtn) {
+    selBoldBtn.addEventListener("click", function (e) {
+      e.preventDefault();
+      restoreSelection();
+      document.execCommand("bold", false, null);
+      saveCurrentPage();
+    });
+  }
+  let currentFontSizeLevel = 3;
+  if (selSizeUpBtn) {
+    selSizeUpBtn.addEventListener("click", function (e) {
+      e.preventDefault();
+      restoreSelection();
+      currentFontSizeLevel = Math.min(7, currentFontSizeLevel + 1);
+      document.execCommand("fontSize", false, String(currentFontSizeLevel));
+      saveCurrentPage();
+    });
+  }
+  if (selSizeDownBtn) {
+    selSizeDownBtn.addEventListener("click", function (e) {
+      e.preventDefault();
+      restoreSelection();
+      currentFontSizeLevel = Math.max(1, currentFontSizeLevel - 1);
+      document.execCommand("fontSize", false, String(currentFontSizeLevel));
+      saveCurrentPage();
+    });
+  }
+  document.querySelectorAll(".sel-color-dot").forEach(function (dot) {
+    dot.addEventListener("click", function (e) {
+      e.preventDefault();
+      const col = dot.getAttribute("data-color");
+      restoreSelection();
+      document.execCommand("foreColor", false, col);
+      saveCurrentPage();
+    });
+  });
+  if (selCustomColor) {
+    selCustomColor.addEventListener("input", function () {
+      restoreSelection();
+      document.execCommand("foreColor", false, selCustomColor.value);
+      saveCurrentPage();
+    });
+  }
+  if (selRemBtn) {
+    selRemBtn.addEventListener("click", function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      const titleText = savedSelectedText || "";
+      hideSelPopup();
+      toolsDrawer.classList.remove("calendar-focus");
+      toolsDrawer.classList.add("open", "reminders-focus");
+      [panelEntries, panelCalendar, panelTheme, panelDrive].forEach(function (p) { if (p) p.classList.remove("open"); });
+      panelReminders.classList.add("open");
+      remAddBox.classList.add("open");
+      renderTagsAndReminders();
+      if (remTitleInput) remTitleInput.value = titleText;
+      if (remDateInput) remDateInput.value = currentDate;
+      if (remNotifyBar) remNotifyBar.checked = true;
+      requestNotificationPermissionIfNeeded();
+      if (remTitleInput) remTitleInput.focus();
+    });
+  }
+
+  // Open specific date when launched from a notification URL (?date=YYYY-MM-DD)
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const paramDate = params.get("date");
+    if (paramDate && /^\d{4}-\d{2}-\d{2}$/.test(paramDate)) {
+      currentDate = paramDate;
+    }
+  } catch (e) {}
 
   loadPageForDate(currentDate);
   triggerMobileReminderNotifications();
