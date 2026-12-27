@@ -1,8 +1,8 @@
-const CACHE_NAME = 'digital-diary-2027-v29';
+const CACHE_NAME = 'digital-diary-2027-v30';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
-  './app.js?v=29',
+  './app.js?v=30',
   './manifest.json',
   './icon-192.png',
   './icon-512.png'

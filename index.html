@@ -244,6 +244,40 @@
     .inline-rem-bell:hover { transform: scale(1.18); }
     #quickRemModal { z-index: 300; }
     .diary-styled-span { display: inline; }
+  
+    /* Free-positionable click-anywhere typing boxes (next to photos, center of lines, etc.) */
+    .free-text-box {
+      position: absolute;
+      min-width: 90px;
+      min-height: 30px;
+      max-width: calc(100% - 16px);
+      padding: 2px 6px;
+      background: transparent;
+      border: 1px dashed transparent;
+      border-radius: 6px;
+      color: var(--ink);
+      font-family: "Inter", "Noto Sans Malayalam", -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 16px;
+      line-height: var(--line-h);
+      outline: none;
+      white-space: pre-wrap;
+      word-break: break-word;
+      z-index: 7;
+      pointer-events: auto;
+      cursor: text;
+    }
+    .free-text-box:focus {
+      border-color: rgba(37, 99, 235, 0.45);
+      background: rgba(255, 255, 255, 0.25);
+    }
+    body.dark .free-text-box:focus {
+      background: rgba(255, 255, 255, 0.06);
+    }
+    body.exporting .free-text-box:focus {
+      border-color: transparent;
+      background: transparent;
+    }
+
   </style>
 </head>
 <body>
@@ -482,6 +516,6 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <script src="./app.js?v=29"></script>
+  <script src="./app.js?v=30"></script>
 </body>
 </html>

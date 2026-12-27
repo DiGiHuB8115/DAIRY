@@ -618,18 +618,63 @@
   function getEditorText() { return (diaryEditor.innerText || diaryEditor.textContent || "").replace(/\u00a0/g, " "); }
   function getEditorHtml() { return diaryEditor.innerHTML || ""; }
   function updateWordCount() { const t = getEditorText().trim(); const c = t ? t.split(/\s+/).length : 0; wordCount.textContent = c + (c === 1 ? " word" : " words"); }
-  function ensurePageObj(dateStr) { if (!pages[dateStr]) pages[dateStr] = { text: "", voices: [], images: [] }; if (!pages[dateStr].images) pages[dateStr].images = []; if (!pages[dateStr].voices) pages[dateStr].voices = []; return pages[dateStr]; }
+  
+  function renderFreeTexts(freeTexts) {
+    pageBody.querySelectorAll(".free-text-box").forEach(function (el) { el.remove(); });
+    (freeTexts || []).forEach(function (ft, idx) {
+      const box = document.createElement("div");
+      box.className = "free-text-box";
+      box.setAttribute("contenteditable", "true");
+      box.setAttribute("data-ft-id", String(ft.id));
+      box.style.left = (ft.x || 16) + "px";
+      box.style.top = (ft.y || 16) + "px";
+      if (ft.html) box.innerHTML = ft.html;
+      else box.innerText = ft.text || "";
+      box.addEventListener("input", function () {
+        ft.text = (box.innerText || box.textContent || "").replace(/\u00a0/g, " ");
+        ft.html = box.innerHTML || "";
+        saveState.textContent = "Saving...";
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(saveCurrentPage, 300);
+      });
+      box.addEventListener("blur", function () {
+        const clean = (box.innerText || box.textContent || "").trim();
+        if (!clean) {
+          const entry = ensurePageObj(currentDate);
+          entry.freeTexts = (entry.freeTexts || []).filter(function (item) { return String(item.id) !== String(ft.id); });
+          box.remove();
+          saveCurrentPage();
+        }
+      });
+      pageBody.appendChild(box);
+    });
+  }
+
+  function createFreeTextAt(clientX, clientY) {
+    const bodyRect = pageBody.getBoundingClientRect();
+    const x = Math.max(8, Math.min(bodyRect.width - 100, Math.round(clientX - bodyRect.left)));
+    const y = Math.max(4, Math.round(clientY - bodyRect.top - 12));
+    const entry = ensurePageObj(currentDate);
+    if (!entry.freeTexts) entry.freeTexts = [];
+    const newFt = { id: Date.now() + Math.floor(Math.random() * 1000), x: x, y: y, text: "", html: "" };
+    entry.freeTexts.push(newFt);
+    renderFreeTexts(entry.freeTexts);
+    const created = pageBody.querySelector('.free-text-box[data-ft-id="' + String(newFt.id) + '"]');
+    if (created) created.focus();
+  }
+
+  function ensurePageObj(dateStr) { if (!pages[dateStr]) pages[dateStr] = { text: "", voices: [], images: [] }; if (!pages[dateStr].images) pages[dateStr].images = []; if (!pages[dateStr].voices) pages[dateStr].voices = []; if (!pages[dateStr].freeTexts) pages[dateStr].freeTexts = []; return pages[dateStr]; }
   function loadPageForDate(dateStr) {
     currentDate = dateStr; pageDateInput.value = dateStr; updateHeaderDate(dateStr);
     const entry = pages[dateStr] || { text: "", voices: [], images: [] };
-    if (entry.html) { diaryEditor.innerHTML = entry.html; } else { diaryEditor.innerText = entry.text || ""; } renderVoices(entry.voices || []); renderImages(entry.images || []);
+    if (entry.html) { diaryEditor.innerHTML = entry.html; } else { diaryEditor.innerText = entry.text || ""; } renderVoices(entry.voices || []); renderImages(entry.images || []); renderFreeTexts(entry.freeTexts || []);
     updateWordCount(); autoGrowEditor();
     saveState.textContent = (entry.text || (entry.voices && entry.voices.length) || (entry.images && entry.images.length)) ? "Saved" : "New page";
     applyThemeForCurrentPage();
   }
   function saveCurrentPage() {
     const existing = ensurePageObj(currentDate); existing.text = getEditorText(); existing.html = getEditorHtml(); existing.updatedAt = Date.now();
-    if (!existing.text.trim() && !existing.voices.length && !existing.images.length) delete pages[currentDate];
+    if (!existing.text.trim() && !existing.voices.length && !existing.images.length && !(existing.freeTexts && existing.freeTexts.length)) delete pages[currentDate];
     if (saveJSON(STORAGE_KEY, pages)) saveState.textContent = "Saved";
     updateWordCount();
   }
@@ -692,16 +737,69 @@
     const sel = window.getSelection();
     if (sel && sel.toString().trim().length > 0) return;
     if (e.target === diaryEditor) {
-      focusLineAtClientY(e.clientY);
+      const rect = diaryEditor.getBoundingClientRect();
+      const relX = e.clientX - rect.left;
+      if (relX > 90) {
+        createFreeTextAt(e.clientX, e.clientY);
+      } else {
+        focusLineAtClientY(e.clientY);
+      }
     }
   });
   pageBody.addEventListener("click", function (e) {
     if (e.target === pageBody) {
-      focusLineAtClientY(e.clientY);
+      const rect = pageBody.getBoundingClientRect();
+      if (e.clientX - rect.left > 90) {
+        createFreeTextAt(e.clientX, e.clientY);
+      } else {
+        focusLineAtClientY(e.clientY);
+      }
     }
   });
 
-  // Double-tap / double-click jump to Today REMOVED as requested so it never accidentally switches pages while selecting text.
+  
+  // Double-tap / double-click anywhere on screen -> jump to Today's date with sound & flash light effect
+  function goToTodayPage() {
+    const today = getTodayStr();
+    saveCurrentPage();
+    playPageFlipSound();
+    if (currentDate !== today) {
+      loadPageForDate(today);
+    }
+    const badgeEl = dateBadgeBtn ? dateBadgeBtn.querySelector(".date-badge") : null;
+    if (badgeEl) {
+      badgeEl.classList.remove("flash-blink");
+      void badgeEl.offsetWidth;
+      badgeEl.classList.add("flash-blink");
+      setTimeout(function () { badgeEl.classList.remove("flash-blink"); }, 700);
+    }
+    if (diarySheet) {
+      diarySheet.classList.remove("today-flash");
+      void diarySheet.offsetWidth;
+      diarySheet.classList.add("today-flash");
+      setTimeout(function () { diarySheet.classList.remove("today-flash"); }, 760);
+    }
+    statusText.textContent = "Today: " + today;
+  }
+  let lastTapTime = 0;
+  document.addEventListener("dblclick", function (e) {
+    if (e.target.closest("button, input, select, .modal-card, .tools-drawer, .sel-popup, .inline-rem-bell")) return;
+    goToTodayPage();
+  });
+  document.addEventListener("touchend", function (e) {
+    if (e.target.closest("button, input, select, .modal-card, .tools-drawer, .sel-popup, .inline-rem-bell")) return;
+    const now = Date.now();
+    if (now - lastTapTime > 50 && now - lastTapTime < 300) {
+      const sel = window.getSelection();
+      if (!sel || !sel.toString().trim()) {
+        goToTodayPage();
+      }
+      lastTapTime = 0;
+    } else {
+      lastTapTime = now;
+    }
+  }, { passive: true });
+
 
   addImageBtn.addEventListener("click", function () { imageFileInput.click(); });
   imageFileInput.addEventListener("change", function () {
