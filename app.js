@@ -557,24 +557,137 @@
     yearBtn.setAttribute("aria-expanded", String(isOpen));
   });
 
+  const standaloneCalModal = document.getElementById("standaloneCalModal");
+  const scPrevMonth = document.getElementById("scPrevMonth");
+  const scNextMonth = document.getElementById("scNextMonth");
+  const scMonthSelect = document.getElementById("scMonthSelect");
+  const scYearSelect = document.getElementById("scYearSelect");
+  const scCloseBtn = document.getElementById("scCloseBtn");
+  const scGrid = document.getElementById("scGrid");
+  const scJumpDate = document.getElementById("scJumpDate");
+  const scGoBtn = document.getElementById("scGoBtn");
+  const scTodayBtn = document.getElementById("scTodayBtn");
+
+  function populateScYearSelect() {
+    if (!scYearSelect || scYearSelect.options.length > 0) return;
+    for (let yr = 1990; yr <= 2050; yr++) {
+      const opt = document.createElement("option");
+      opt.value = String(yr);
+      opt.textContent = String(yr);
+      scYearSelect.appendChild(opt);
+    }
+  }
+
+  function renderStandaloneCalendar() {
+    if (!scGrid || !scMonthSelect || !scYearSelect) return;
+    pruneEmptyPages();
+    populateScYearSelect();
+    const y = calCursor.getFullYear();
+    const m = calCursor.getMonth();
+    const todayStr = getTodayStr();
+    scMonthSelect.value = String(m);
+    scYearSelect.value = String(y);
+    if (scJumpDate) scJumpDate.value = currentDate;
+
+    scGrid.innerHTML = "";
+    ["S", "M", "T", "W", "T", "F", "S"].forEach(function (h) {
+      const el = document.createElement("div");
+      el.className = "cal-3d-head";
+      el.textContent = h;
+      scGrid.appendChild(el);
+    });
+
+    const firstDay = new Date(y, m, 1).getDay();
+    const daysInMonth = new Date(y, m + 1, 0).getDate();
+    for (let i = 0; i < firstDay; i++) {
+      scGrid.appendChild(document.createElement("div"));
+    }
+
+    for (let d = 1; d <= daysInMonth; d++) {
+      const ds = y + "-" + String(m + 1).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+      const dtObj = parseDateLocal(ds);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "cal-3d-day";
+
+      const p = pages[ds];
+      const hasEntry = pageHasRealContent(p);
+      const hasRem = reminders.some(function (r) {
+        if (!r || !r.date || !String(r.title || "").trim()) return false;
+        if (r.date === ds) return true;
+        if (isYearlyReminder(r)) {
+          const rDt = parseDateLocal(r.date);
+          return rDt.getMonth() === dtObj.getMonth() && rDt.getDate() === dtObj.getDate();
+        }
+        return false;
+      });
+
+      if (hasEntry) btn.classList.add("has-entry");
+      if (hasRem) btn.classList.add("has-rem");
+      if (hasEntry || hasRem) btn.classList.add("has-dot");
+      if (ds === todayStr) btn.classList.add("today-ring");
+      if (ds === currentDate) btn.classList.add("selected");
+
+      btn.textContent = String(d);
+      btn.addEventListener("click", function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        loadPageForDate(ds);
+        if (standaloneCalModal) standaloneCalModal.classList.remove("open");
+        statusText.textContent = "Opened " + ds;
+      });
+      scGrid.appendChild(btn);
+    }
+  }
+
+  if (scPrevMonth) scPrevMonth.addEventListener("click", function () {
+    calCursor.setMonth(calCursor.getMonth() - 1);
+    renderStandaloneCalendar();
+  });
+  if (scNextMonth) scNextMonth.addEventListener("click", function () {
+    calCursor.setMonth(calCursor.getMonth() + 1);
+    renderStandaloneCalendar();
+  });
+  if (scMonthSelect) scMonthSelect.addEventListener("change", function () {
+    calCursor.setMonth(parseInt(scMonthSelect.value, 10));
+    renderStandaloneCalendar();
+  });
+  if (scYearSelect) scYearSelect.addEventListener("change", function () {
+    calCursor.setFullYear(parseInt(scYearSelect.value, 10));
+    renderStandaloneCalendar();
+  });
+  if (scCloseBtn) scCloseBtn.addEventListener("click", function () {
+    if (standaloneCalModal) standaloneCalModal.classList.remove("open");
+  });
+  if (scGoBtn) scGoBtn.addEventListener("click", function () {
+    if (scJumpDate && scJumpDate.value) {
+      loadPageForDate(scJumpDate.value);
+      calCursor = parseDateLocal(scJumpDate.value);
+      if (standaloneCalModal) standaloneCalModal.classList.remove("open");
+      statusText.textContent = "Opened " + scJumpDate.value;
+    }
+  });
+  if (scTodayBtn) scTodayBtn.addEventListener("click", function () {
+    const t = getTodayStr();
+    calCursor = parseDateLocal(t);
+    loadPageForDate(t);
+    if (standaloneCalModal) standaloneCalModal.classList.remove("open");
+    statusText.textContent = "Today: " + t;
+  });
+  if (standaloneCalModal) standaloneCalModal.addEventListener("click", function (e) {
+    if (e.target === standaloneCalModal) standaloneCalModal.classList.remove("open");
+  });
+
   if (dateBadgeBtn) {
     dateBadgeBtn.addEventListener("click", function (e) {
       e.preventDefault();
       e.stopPropagation();
-      const wasCalFocus = toolsDrawer.classList.contains("open") && toolsDrawer.classList.contains("calendar-focus") && panelCalendar.classList.contains("open");
-      if (wasCalFocus) {
-        toolsDrawer.classList.remove("open", "calendar-focus");
-        panelCalendar.classList.remove("open");
-        return;
-      }
+      closeAllBackgroundDrawers();
       calCursor = parseDateLocal(currentDate);
-      toolsDrawer.classList.remove("reminders-focus");
-      toolsDrawer.classList.add("open", "calendar-focus");
-      [panelEntries, panelReminders, panelCalendar, panelTheme, panelDrive].forEach(function (p) {
-        if (p && p !== panelCalendar) p.classList.remove("open");
-      });
-      panelCalendar.classList.add("open");
-      renderCalendar();
+      if (standaloneCalModal) {
+        standaloneCalModal.classList.add("open");
+        renderStandaloneCalendar();
+      }
     });
   }
 
@@ -864,21 +977,119 @@
       if (wasOpen) toolsDrawer.classList.add("open");
     }, 60);
   }
+  function extractRichLinesFromEditor(rootEl, defaultColor) {
+    const lines = [[]];
+    function currentLine() { return lines[lines.length - 1]; }
+    function pushText(txt, style) {
+      const cleaned = String(txt || "").replace(/\u200B/g, "").replace(/\u00a0/g, " ");
+      if (!cleaned) return;
+      const parts = cleaned.split("\n");
+      parts.forEach(function (part, idx) {
+        if (idx > 0) lines.push([]);
+        if (part) currentLine().push({ text: part, style: style });
+      });
+    }
+    function walk(node, inheritedStyle) {
+      if (node.nodeType === 3) {
+        pushText(node.nodeValue, inheritedStyle);
+      } else if (node.nodeType === 1) {
+        if (node.classList && node.classList.contains("inline-rem-bell")) return;
+        const tag = node.tagName.toUpperCase();
+        if (tag === "BR") {
+          lines.push([]);
+          return;
+        }
+        const isBlock = (tag === "DIV" || tag === "P");
+        if (isBlock && currentLine().length > 0) {
+          lines.push([]);
+        }
+        const cs = getComputedStyle(node);
+        const fw = parseInt(cs.fontWeight, 10) || (cs.fontWeight === "bold" || tag === "B" || tag === "STRONG" ? 700 : inheritedStyle.weight);
+        const fsPx = parseFloat(node.style.fontSize) || parseFloat(cs.fontSize) || inheritedStyle.sizePx;
+        const col = node.style.color || (tag === "FONT" && node.color) || inheritedStyle.color || defaultColor;
+        const fam = node.style.fontFamily || inheritedStyle.family;
+        const italic = (cs.fontStyle === "italic" || tag === "I" || tag === "EM") ? "italic " : "";
+        const nextStyle = {
+          weight: fw >= 600 ? 700 : 400,
+          sizePx: fsPx,
+          color: col,
+          family: fam,
+          italic: italic
+        };
+        node.childNodes.forEach(function (child) { walk(child, nextStyle); });
+        if (isBlock) {
+          lines.push([]);
+        }
+      }
+    }
+    const baseStyle = {
+      weight: 400,
+      sizePx: 16,
+      color: defaultColor,
+      family: "'Noto Sans Malayalam', 'Inter', sans-serif",
+      italic: ""
+    };
+    rootEl.childNodes.forEach(function (child) { walk(child, baseStyle); });
+    return lines;
+  }
+
+  function wrapRichLines(ctx, richLines, maxWidth, scale) {
+    const out = [];
+    richLines.forEach(function (runs) {
+      if (!runs.length) {
+        out.push([]);
+        return;
+      }
+      let curLine = [];
+      let curWidth = 0;
+      runs.forEach(function (run) {
+        const fontPx = Math.round(run.sizePx * scale);
+        ctx.font = (run.italic || "") + run.weight + " " + fontPx + "px " + run.family;
+        const tokens = run.text.split(/(\s+)/);
+        tokens.forEach(function (tok) {
+          if (!tok) return;
+          const tw = ctx.measureText(tok).width;
+          if (curWidth + tw > maxWidth && curLine.length > 0 && tok.trim().length > 0) {
+            out.push(curLine);
+            curLine = [];
+            curWidth = 0;
+          }
+          curLine.push({ text: tok, style: run.style, fontPx: fontPx, width: tw });
+          curWidth += tw;
+        });
+      });
+      if (curLine.length > 0) out.push(curLine);
+    });
+    return out;
+  }
+
   async function renderPageCanvasForExport() {
     const width = 900;
-    const lineH = 44;
+    const scale = 1.48;
+    const baseLineH = 44;
     const marginLeft = 56;
     const maxTextW = width - marginLeft - 48;
     const isDark = document.body.classList.contains("dark");
+    const defaultTextColor = isDark ? "#eeebe4" : "#1e1c19";
     const entry = pages[currentDate] || { images: [] };
+
     const tempC = document.createElement("canvas");
     const tempCtx = tempC.getContext("2d");
-    tempCtx.font = "400 24px 'Noto Sans Malayalam', 'Inter', sans-serif";
-    const wrappedLines = wrapTextLines(tempCtx, getEditorText() || "", maxTextW);
+    const richLines = extractRichLinesFromEditor(diaryEditor, defaultTextColor);
+    const wrappedRichLines = wrapRichLines(tempCtx, richLines, maxTextW, scale);
+
     const textStartY = 165;
-    const minLines = Math.max(wrappedLines.length, 16);
+    let totalTextHeight = 0;
+    const lineHeights = wrappedRichLines.map(function (ln) {
+      let maxPx = 24;
+      ln.forEach(function (seg) { if (seg.fontPx > maxPx) maxPx = seg.fontPx; });
+      const lh = Math.max(baseLineH, Math.round(maxPx * 1.65));
+      totalTextHeight += lh;
+      return lh;
+    });
+    const minTotalTextH = Math.max(totalTextHeight, 16 * baseLineH);
     const imgExtra = (entry.images && entry.images.length) ? entry.images.length * 280 : 0;
-    const height = Math.max(1150, textStartY + minLines * lineH + imgExtra + 100);
+    const height = Math.max(1150, textStartY + minTotalTextH + imgExtra + 100);
 
     const canvas = document.createElement("canvas");
     canvas.width = width; canvas.height = height;
@@ -892,7 +1103,7 @@
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(42, 120); ctx.lineTo(42, height - 40); ctx.stroke();
 
-    ctx.fillStyle = isDark ? "#eeebe4" : "#1e1c19";
+    ctx.fillStyle = defaultTextColor;
     ctx.font = "700 34px Georgia, serif";
     ctx.fillText(displayFullDate.textContent, 48, 72);
     ctx.fillStyle = "#a57f3d";
@@ -904,19 +1115,34 @@
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(24, 102); ctx.lineTo(width - 24, 102); ctx.stroke();
 
+    // Draw ruled lines matching actual wrapped line heights
     ctx.strokeStyle = isDark ? "#2a2e2c" : "#e2dacb";
     ctx.lineWidth = 1;
-    for (let y = textStartY; y < height - 50; y += lineH) {
+    let drawY = textStartY;
+    for (let i = 0; i < wrappedRichLines.length; i++) {
+      const lh = lineHeights[i];
+      drawY += lh;
+      ctx.beginPath(); ctx.moveTo(24, drawY - lh + 10); ctx.lineTo(width - 24, drawY - lh + 10); ctx.stroke();
+    }
+    for (let y = drawY; y < height - 50; y += baseLineH) {
       ctx.beginPath(); ctx.moveTo(24, y + 10); ctx.lineTo(width - 24, y + 10); ctx.stroke();
     }
 
-    ctx.fillStyle = isDark ? "#eeebe4" : "#1e1c19";
-    ctx.font = "400 24px 'Noto Sans Malayalam', 'Inter', sans-serif";
-    wrappedLines.forEach(function (ln, idx) {
-      ctx.fillText(ln, marginLeft, textStartY + idx * lineH);
+    // Draw styled text runs (preserving Bold, Font Size, Color, Italic, Font Family)
+    let curY = textStartY;
+    wrappedRichLines.forEach(function (ln, idx) {
+      let curX = marginLeft;
+      ln.forEach(function (seg) {
+        const st = seg.style;
+        ctx.fillStyle = st.color || defaultTextColor;
+        ctx.font = (st.italic || "") + st.weight + " " + seg.fontPx + "px " + st.family;
+        ctx.fillText(seg.text, curX, curY);
+        curX += seg.width;
+      });
+      curY += lineHeights[idx];
     });
 
-    let imgY = textStartY + Math.max(wrappedLines.length, 1) * lineH + 36;
+    let imgY = Math.max(curY, textStartY + baseLineH) + 36;
     if (entry.images && entry.images.length) {
       for (let i = 0; i < entry.images.length; i++) {
         const src = entry.images[i].src;

@@ -372,6 +372,214 @@
       border-color: transparent;
       background: transparent;
     }
+
+    /* Standalone 3D Glassmorphic Calendar Modal */
+    #standaloneCalModal { z-index: 250; padding: 16px; }
+    .cal-3d-card {
+      width: 100%;
+      max-width: 390px;
+      border-radius: 24px;
+      padding: 18px 16px 16px;
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.92), rgba(232, 244, 240, 0.80));
+      backdrop-filter: blur(26px) saturate(165%);
+      -webkit-backdrop-filter: blur(26px) saturate(165%);
+      border: 1.5px solid rgba(255, 255, 255, 0.95);
+      box-shadow:
+        0 28px 60px rgba(15, 23, 42, 0.34),
+        0 10px 20px rgba(15, 23, 42, 0.14),
+        inset 0 2px 3px rgba(255, 255, 255, 0.98),
+        inset 0 -4px 10px rgba(28, 75, 60, 0.10);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      transform: perspective(1000px) rotateX(2deg);
+      animation: cal3dPop 0.22s cubic-bezier(0.22, 0.85, 0.35, 1) forwards;
+    }
+    @keyframes cal3dPop {
+      from { opacity: 0; transform: perspective(1000px) rotateX(12deg) scale(0.92); }
+      to { opacity: 1; transform: perspective(1000px) rotateX(0deg) scale(1); }
+    }
+    body.dark .cal-3d-card {
+      background: linear-gradient(155deg, rgba(30, 38, 36, 0.94), rgba(18, 23, 21, 0.90));
+      border-color: rgba(255, 255, 255, 0.18);
+      color: var(--ink);
+    }
+    .cal-3d-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .cal-3d-nav-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: 1;
+      min-width: 0;
+    }
+    .cal-3d-nav-btn {
+      width: 34px;
+      height: 34px;
+      flex-shrink: 0;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.88);
+      background: linear-gradient(150deg, #34a87e, #1a664b);
+      color: #ffffff;
+      font-size: 0.78rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 5px 12px rgba(20, 82, 61, 0.32), inset 0 2px 2px rgba(255,255,255,0.42);
+      transition: transform 0.14s ease;
+    }
+    .cal-3d-nav-btn:active { transform: translateY(2px) scale(0.95); }
+    .cal-3d-select {
+      flex: 1;
+      min-width: 0;
+      height: 34px;
+      padding: 0 8px;
+      border-radius: 11px;
+      border: 1px solid rgba(255,255,255,0.85);
+      background: linear-gradient(160deg, rgba(255,255,255,0.92), rgba(235,242,248,0.68));
+      color: var(--ink);
+      font: inherit;
+      font-size: 0.8rem;
+      font-weight: 700;
+      box-shadow: inset 0 2px 4px rgba(15,23,42,0.08), 0 3px 8px rgba(15,23,42,0.06);
+      cursor: pointer;
+    }
+    body.dark .cal-3d-select {
+      background: rgba(255,255,255,0.10);
+      border-color: rgba(255,255,255,0.18);
+      color: #eeebe4;
+    }
+    .cal-3d-close-btn {
+      width: 34px;
+      height: 34px;
+      flex-shrink: 0;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.6);
+      background: var(--danger-soft);
+      color: var(--danger);
+      font-size: 0.9rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 10px rgba(184, 50, 39, 0.16);
+    }
+    .cal-3d-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 7px;
+      padding: 10px 8px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.78);
+      box-shadow: inset 0 2px 6px rgba(15, 23, 42, 0.06);
+    }
+    body.dark .cal-3d-grid {
+      background: rgba(0, 0, 0, 0.22);
+      border-color: rgba(255, 255, 255, 0.10);
+    }
+    .cal-3d-head {
+      text-align: center;
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: var(--muted);
+      padding-bottom: 4px;
+      letter-spacing: 0.04em;
+    }
+    .cal-3d-day {
+      aspect-ratio: 1 / 1;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.82);
+      background: linear-gradient(155deg, rgba(255,255,255,0.92), rgba(235,241,246,0.65));
+      color: var(--ink);
+      font: inherit;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 8px rgba(15,23,42,0.08), inset 0 1.5px 2px rgba(255,255,255,0.95);
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .cal-3d-day:active { transform: translateY(2px) scale(0.94); }
+    body.dark .cal-3d-day {
+      background: linear-gradient(155deg, rgba(48,56,53,0.9), rgba(30,36,34,0.85));
+      border-color: rgba(255,255,255,0.12);
+      color: #eeebe4;
+    }
+    .cal-3d-day.has-entry {
+      background: linear-gradient(145deg, #d1fae5, #6ee7b7);
+      border-color: rgba(16, 185, 129, 0.55);
+      color: #064e3b;
+      box-shadow: 0 4px 10px rgba(16, 185, 129, 0.25), inset 0 1.5px 2px rgba(255,255,255,0.7);
+    }
+    .cal-3d-day.has-rem {
+      box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.75), 0 4px 10px rgba(245, 158, 11, 0.22);
+    }
+    .cal-3d-day.has-dot::after {
+      content: "";
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #1c4b3c;
+      position: absolute;
+      bottom: 4px;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+    .cal-3d-day.has-rem.has-dot::after {
+      background: #d97706;
+    }
+    .cal-3d-day.today-ring {
+      outline: 2px solid #2563eb;
+      outline-offset: 1px;
+    }
+    .cal-3d-day.selected {
+      background: linear-gradient(145deg, #2d755d, #13382c) !important;
+      color: #ffffff !important;
+      border-color: rgba(255,255,255,0.7) !important;
+      box-shadow: 0 6px 14px rgba(19, 56, 44, 0.42), inset 0 2px 2px rgba(255,255,255,0.35);
+    }
+    .cal-3d-day.selected.has-dot::after {
+      background: #fde047;
+    }
+    .cal-3d-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .cal-3d-jump {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: 1;
+      min-width: 180px;
+    }
+    .cal-3d-date-input {
+      flex: 1;
+      min-width: 0;
+      height: 34px;
+      padding: 0 8px;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.85);
+      background: linear-gradient(155deg, rgba(255,255,255,0.88), rgba(235,242,248,0.6));
+      color: var(--ink);
+      font: inherit;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+
   </style>
 </head>
 <body>
@@ -604,7 +812,44 @@
     </div>
   </div>
 
+  
+  <!-- Standalone 3D Glassmorphic Calendar Modal -->
+  <div id="standaloneCalModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="3D Calendar">
+    <div class="cal-3d-card">
+      <div class="cal-3d-header">
+        <div class="cal-3d-nav-group">
+          <button type="button" id="scPrevMonth" class="cal-3d-nav-btn" title="Previous Month">◀</button>
+          <select id="scMonthSelect" class="cal-3d-select" aria-label="Select Month">
+            <option value="0">January</option>
+            <option value="1">February</option>
+            <option value="2">March</option>
+            <option value="3">April</option>
+            <option value="4">May</option>
+            <option value="5">June</option>
+            <option value="6">July</option>
+            <option value="7">August</option>
+            <option value="8">September</option>
+            <option value="9">October</option>
+            <option value="10">November</option>
+            <option value="11">December</option>
+          </select>
+          <select id="scYearSelect" class="cal-3d-select" aria-label="Select Year"></select>
+          <button type="button" id="scNextMonth" class="cal-3d-nav-btn" title="Next Month">▶</button>
+        </div>
+        <button type="button" id="scCloseBtn" class="cal-3d-close-btn" title="Close">✕</button>
+      </div>
+      <div id="scGrid" class="cal-3d-grid"></div>
+      <div class="cal-3d-footer">
+        <div class="cal-3d-jump">
+          <input type="date" id="scJumpDate" class="cal-3d-date-input" aria-label="Jump to date" />
+          <button type="button" id="scGoBtn" class="btn-action primary" style="min-height:34px;padding:4px 12px;">Go</button>
+        </div>
+        <button type="button" id="scTodayBtn" class="btn-action" style="min-height:34px;padding:4px 12px;">Today</button>
+      </div>
+    </div>
+  </div>
+
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <script src="./app.js?v=33"></script>
+  <script src="./app.js?v=34"></script>
 </body>
 </html>
