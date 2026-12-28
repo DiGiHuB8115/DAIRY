@@ -689,7 +689,6 @@
   window.addEventListener("resize", autoGrowEditor);
   pageDateInput.addEventListener("change", function () { if (pageDateInput.value) loadPageForDate(pageDateInput.value); });
 
-  // Tap/click ANYWHERE on the page (center, bottom, any blank line) to jump cursor and start typing right there (fixed for contenteditable!)
   function focusLineAtClientY(clientY) {
     const rect = diaryEditor.getBoundingClientRect();
     const relY = Math.max(0, clientY - rect.top);
@@ -748,8 +747,6 @@
     }
   });
 
-  
-  // Double-tap / double-click anywhere on screen -> jump to Today's date with sound & flash light effect
   function goToTodayPage() {
     const today = getTodayStr();
     saveCurrentPage();
@@ -789,7 +786,6 @@
       lastTapTime = now;
     }
   }, { passive: true });
-
 
   addImageBtn.addEventListener("click", function () { imageFileInput.click(); });
   imageFileInput.addEventListener("change", function () {
@@ -1079,7 +1075,6 @@
   calExportPngBtn.addEventListener("click", exportPageAsPng);
   calExportPdfBtn.addEventListener("click", downloadPageAsPdf);
 
-  // Mobile Notification Bar helper (Web Notification API + Service Worker)
   const NOTIFIED_KEY = "diary_2027_notified_v18";
   function requestNotificationPermissionIfNeeded() {
     try {
@@ -1128,7 +1123,6 @@
     saveJSON(NOTIFIED_KEY, notifiedMap);
   }
 
-  // Text Selection Floating Popup (Opens IMMEDIATELY on any text selection; NO double-tap required)
   const selPopup = document.getElementById("selPopup");
   const selFontToggleBtn = document.getElementById("selFontToggleBtn");
   const selFontPanel = document.getElementById("selFontPanel");
@@ -1230,7 +1224,6 @@
     if (selFontPanel) selFontPanel.classList.remove("open");
   }
 
-  // Strictly apply style ONLY to the selected text span, and isolate following text to default style
   function applyInlineStyleToSelection(styleObj) {
     if (!savedSelectionRange) return;
     diaryEditor.focus();
@@ -1269,7 +1262,6 @@
         span.appendChild(frag);
         range.insertNode(span);
 
-        // Place a clean zero-width break after the styled span so further typing uses default color/font
         const afterNode = document.createTextNode("\u200B");
         span.parentNode.insertBefore(afterNode, span.nextSibling);
 
@@ -1283,7 +1275,6 @@
     saveCurrentPage();
   }
 
-  // Pressing Enter always jumps out of any styled span so new lines are default font/color
   diaryEditor.addEventListener("keydown", function (e) {
     if (e.key === "Enter") {
       setTimeout(function () {

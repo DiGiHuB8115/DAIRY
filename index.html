@@ -341,7 +341,6 @@
     #quickRemModal { z-index: 300; }
     .diary-styled-span { display: inline; }
   
-    /* Free-positionable click-anywhere typing boxes (next to photos, center of lines, etc.) */
     .free-text-box {
       position: absolute;
       min-width: 90px;
@@ -373,7 +372,6 @@
       border-color: transparent;
       background: transparent;
     }
-
   </style>
 </head>
 <body>
@@ -495,7 +493,6 @@
   <div id="confirmModal" class="modal-backdrop" role="dialog" aria-modal="true"><div class="modal-card"><div class="modal-title" id="confirmTitle">Confirm Delete</div><div class="modal-msg" id="confirmMsg">Are you sure?</div><div class="modal-actions"><button type="button" id="confirmYesBtn" class="btn-yes">Yes</button><button type="button" id="confirmNoBtn" class="btn-no">No</button></div></div></div>
   <div id="pngPreviewModal" class="modal-backdrop" role="dialog" aria-modal="true"><div class="modal-card" style="max-width:420px;"><div class="modal-title">Exported PNG Preview</div><img id="pngPreviewImg" alt="Exported diary PNG" /><div class="modal-msg" style="font-size:0.78rem;">Long-press the image to save if download is blocked in QuickEdit, or open this file in Chrome.</div><div class="modal-actions"><button type="button" id="pngShareBtn" class="btn-action primary" style="flex:1;">Share / Save</button><button type="button" id="pngCloseBtn" class="btn-no" style="flex:1;">Close</button></div></div></div>
 
-  <!-- Glass Popup for Reminder Details from Header Bell/Countdown -->
   <div id="remDetailPopup" class="modal-backdrop" role="dialog" aria-modal="true">
     <div class="modal-card">
       <div class="modal-title" id="remDetailTitle">Reminder Details</div>
@@ -507,7 +504,6 @@
     </div>
   </div>
 
-  <!-- Edit / Delete Reminder Modal -->
   <div id="remActionModal" class="modal-backdrop" role="dialog" aria-modal="true">
     <div class="modal-card">
       <div class="modal-title" id="remActionTitle">Reminder</div>
@@ -540,9 +536,7 @@
       </div>
     </div>
   </div>
-  
 
-  <!-- Standalone Glassmorphic Quick Reminder Popup (from Text Selection) -->
   <div id="quickRemModal" class="modal-backdrop" role="dialog" aria-modal="true">
     <div class="modal-card" style="max-width:390px;">
       <div class="modal-title" id="quickRemModalTitle">Quick Reminder</div>
@@ -570,7 +564,6 @@
     </div>
   </div>
 
-  <!-- Birthday / Event Wish Card HD PNG Modal -->
   <div id="wishModal" class="modal-backdrop" role="dialog" aria-modal="true">
     <div class="modal-card" style="max-width:410px;">
       <div class="modal-title" id="wishModalTitle">Wish Card Preview</div>
@@ -584,8 +577,6 @@
     </div>
   </div>
 
-
-  <!-- Text Selection Floating Popup: Font Style & Reminder Bell -->
   <div id="selPopup" class="sel-popup" role="toolbar" aria-label="Text formatting and reminder">
     <div class="sel-popup-row">
       <button type="button" id="selFontToggleBtn" class="sel-icon-btn font-btn" title="Font style">
