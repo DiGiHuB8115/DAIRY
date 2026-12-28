@@ -1043,8 +1043,9 @@
       let curLine = [];
       let curWidth = 0;
       runs.forEach(function (run) {
-        const fontPx = Math.round(run.sizePx * scale);
-        ctx.font = (run.italic || "") + run.weight + " " + fontPx + "px " + run.family;
+        const st = run.style || { weight: 400, sizePx: 16, color: "#1e1c19", family: "'Noto Sans Malayalam', 'Inter', sans-serif", italic: "" };
+        const fontPx = Math.round((st.sizePx || 16) * scale);
+        ctx.font = (st.italic || "") + (st.weight || 400) + " " + fontPx + "px " + (st.family || "'Noto Sans Malayalam', 'Inter', sans-serif");
         const tokens = run.text.split(/(\s+)/);
         tokens.forEach(function (tok) {
           if (!tok) return;
@@ -1054,7 +1055,7 @@
             curLine = [];
             curWidth = 0;
           }
-          curLine.push({ text: tok, style: run.style, fontPx: fontPx, width: tw });
+          curLine.push({ text: tok, style: st, fontPx: fontPx, width: tw });
           curWidth += tw;
         });
       });
@@ -1135,9 +1136,9 @@
       ln.forEach(function (seg) {
         const st = seg.style;
         ctx.fillStyle = st.color || defaultTextColor;
-        ctx.font = (st.italic || "") + st.weight + " " + seg.fontPx + "px " + st.family;
+        ctx.font = (st.italic || "") + (st.weight || 400) + " " + seg.fontPx + "px " + (st.family || "'Noto Sans Malayalam', 'Inter', sans-serif");
         ctx.fillText(seg.text, curX, curY);
-        curX += seg.width;
+        curX += ctx.measureText(seg.text).width;
       });
       curY += lineHeights[idx];
     });
